@@ -201,7 +201,7 @@ object GameMeta {
 
     private fun decodeIds(handle: Long): Ids {
         val s = nativeIdsStrings(handle) ?: throw IllegalStateException("game-metadata: no id strings")
-        return Ids(s[0], s[1], s[2], s[3], s[4], nativeIdsZipSize(handle).takeIf { it >= 0 }, s[5], s[6], s[7], s[9])
+        return Ids(s[0], s[1], s[2], s[3], s[4], nativeIdsZipSize(handle).takeIf { it >= 0 }, s[5], s[6], s[7], s[9], s.getOrNull(10))
     }
 
     /** A streaming RetroAchievements hasher for a file called [fileName] of [size] bytes (-1 if unknown); null for a file this does not hash. */

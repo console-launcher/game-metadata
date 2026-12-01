@@ -176,6 +176,8 @@ typedef enum {
   GM_ID_FIELD_RA_MD5 = 8,
   // The one id a launcher keys a game by: serial, else game id, else title id.
   GM_ID_FIELD_PRIMARY = 9,
+  // Xbox `default.xbe` title name (UTF-16 in the certificate), trimmed.
+  GM_ID_FIELD_XBOX_TITLE = 10,
 } GmIdField;
 
 // What a [`GmFileFn`] returns.

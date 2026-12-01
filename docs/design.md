@@ -145,7 +145,7 @@ Genesis word sum (also through SMD interleave) and the Master System sum; it is 
 
 ```rust
 pub struct Ids { serial, game_id, title_id, chd_sha1, zip_crc: Option<String>, zip_size: Option<u64>,
-                 psp_title, psp_disc_id, xbox_id, ra_md5: Option<String> }   // all optional; primary_id() = serial, else game_id, else title_id
+                 psp_title, psp_disc_id, xbox_id, xbox_title, ra_md5: Option<String> }   // all optional; primary_id() = serial, else game_id, else title_id
 pub fn read<S: ByteSource + ?Sized>(source: &mut S, file_name: &str) -> Option<Ids>;                  // by extension, no siblings
 pub fn read_with<S: ByteSource + ?Sized>(source: &mut S, file_name: &str, opener: &mut dyn Opener) -> Option<Ids>;
 pub trait Opener { fn open(&mut self, path: &str) -> Option<Box<dyn ByteSource + '_>>; }   // path relative to the game file's folder
@@ -199,7 +199,7 @@ typedef int32_t (*GmOpenFn)(void *user, const char *path, GmOpened *out);   /* p
 GmStatus    gm_ids_read_bytes(const uint8_t *data, size_t len, const char *file_name, GmOpenFn open, void *open_user, GmIds **out);
 GmStatus    gm_ids_read_callback(uint64_t size, GmReadFn read, void *user, const char *file_name, GmOpenFn open, void *open_user, GmIds **out);
 GmStatus    gm_ids_read_fd(int fd, const char *file_name, GmOpenFn open, void *open_user, GmIds **out);   /* open may be NULL: no siblings; NOT_FOUND: no id */
-const char *gm_ids_get(const GmIds *ids, uint32_t field /* GmIdField: serial, game id, title id, CHD SHA-1, zip CRC, PSP title, PSP disc id, Xbox id, RA md5, primary */);
+const char *gm_ids_get(const GmIds *ids, uint32_t field /* GmIdField: serial, game id, title id, CHD SHA-1, zip CRC, PSP title, PSP disc id, Xbox id, RA md5, primary, Xbox title */);
 int64_t     gm_ids_zip_size(const GmIds *ids);   void gm_ids_free(GmIds *ids);
 GmRaHasher *gm_ra_hasher_new(const char *file_name, int64_t size /* -1 unknown */);   /* NULL: the file is not hashed here */
 void        gm_ra_hasher_update(GmRaHasher *h, const uint8_t *data, size_t len);
@@ -464,7 +464,7 @@ against an optional private reference set that is not part of this repository (i
 | `gc` | `.iso .gcm .ciso .gcz .rvz .wia` | `opening.bnr` (BNR1/BNR2) titles, banner image, region, header title, game id |
 | `wii` | the disc containers + `.wbfs .wia`, `.wad` | header title, game id, region; from an RVZ or WIA (any compression) also `opening.bnr` titles and the logo; WAD title id and game id |
 | `wii::banner` | `meta/banner.bin` (plain, LZ77 or IMD5), an `opening.bnr` or `00000000.app`, the RVZ's banner | the channel banner's layout, animations and textures; frames drawn on the CPU at any scale; counts of panes not drawn |
-| `ids` | by extension: `.iso` (PS1/PS2 serial from `SYSTEM.CNF`, PSP `PARAM.SFO`, GC/Wii id), `.bin/.img` (raw 2048 or 2352-byte sectors, mode 1 or 2), `.cue` (first data track via the opener), `.pbp`, `.chd`, `.zip`, `.nsp`, `.xbe`, `.wad`, `.3ds`/`.cia`, `.rpx`/`.wua`, the GC/Wii containers; RA hashing by name | serial (normalized `SLUS00003`), game id, title id, CHD raw SHA-1, zip ROM CRC-32 + size, PSP title + disc id, Xbox title id, RA MD5, disc id with region/console or the reason for none |
+| `ids` | by extension: `.iso` (PS1/PS2 serial from `SYSTEM.CNF`, PSP `PARAM.SFO`, GC/Wii id), `.bin/.img` (raw 2048 or 2352-byte sectors, mode 1 or 2), `.cue` (first data track via the opener), `.pbp`, `.chd`, `.zip`, `.nsp`, `.xbe` (and an Xbox disc image as `.iso`), `.wad`, `.3ds`/`.cia`, `.rpx`/`.wua`, the GC/Wii containers; RA hashing by name | serial (normalized `SLUS00003`), game id, title id, CHD raw SHA-1, zip ROM CRC-32 + size, PSP title + disc id, Xbox title id + name, RA MD5, disc id with region/console or the reason for none |
 | `sony` | PSP `EBOOT.PBP` and PSP `.iso`; PS3 and Vita title folders through a file callback; Vita `.vpk` | title, disc or title id, region, `ICON0.PNG` icon, `PIC1.PNG` background on demand, `ICON1.PMF` bytes; PS3 per-language titles |
 | `wiiu` | unpacked title (via `.rpx`), `.wua` | titles (12), publisher, ids, region, icon, boot media sizes, splashes on demand |
 

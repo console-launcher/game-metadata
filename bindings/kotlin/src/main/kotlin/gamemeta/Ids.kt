@@ -33,6 +33,8 @@ data class Ids(
     val xboxId: String?,
     /** The one id a launcher shows: [serial], else [gameId], else [titleId]. */
     val primaryId: String?,
+    /** The title name in an Xbox `default.xbe` certificate (a bare `.xbe` or an Xbox disc image), trimmed. */
+    val xboxTitle: String? = null,
 )
 
 /** A file beside the one being read, for formats that point at siblings (a cue sheet's `.bin`, a Wii U title's `meta.xml`). */

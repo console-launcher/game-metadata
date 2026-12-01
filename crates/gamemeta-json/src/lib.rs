@@ -154,6 +154,7 @@ pub fn ids(ids: Option<&Ids>) -> String {
         ("pspTitle", i.psp_title.as_deref()),
         ("pspDiscId", i.psp_disc_id.as_deref()),
         ("xboxId", i.xbox_id.as_deref()),
+        ("xboxTitle", i.xbox_title.as_deref()),
         ("raMd5", i.ra_md5.as_deref()),
         ("primaryId", i.primary_id()),
     ];

@@ -38,13 +38,15 @@ pub enum GmIdField {
     RaMd5 = 8,
     /// The one id a launcher keys a game by: serial, else game id, else title id.
     Primary = 9,
+    /// Xbox `default.xbe` title name (UTF-16 in the certificate), trimmed.
+    XboxTitle = 10,
 }
 
 /// The result of an ids read: opaque, freed with [`gm_ids_free`].
 #[derive(Debug)]
 pub struct GmIds {
     ids: Ids,
-    strings: [Option<CString>; 10],
+    strings: [Option<CString>; 11],
 }
 
 impl GmIds {
@@ -62,6 +64,7 @@ impl GmIds {
             c(ids.xbox_id.as_deref()),
             c(ids.ra_md5.as_deref()),
             c(ids.primary_id()),
+            c(ids.xbox_title.as_deref()),
         ];
         GmIds { ids, strings }
     }

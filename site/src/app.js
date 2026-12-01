@@ -247,6 +247,7 @@ function show(card, { json, icon, smallIcon }) {
     row('Game ID', info?.gameId ?? ids.gameId, { class: 'mono' }),
     row('Maker code', info?.makerCode, { class: 'mono' }),
     row('Serial', ids.serial, { class: 'mono' }),
+    row('Xbox title', ids.xboxTitle),
     row('Xbox title ID', ids.xboxId, { class: 'mono' }),
     row('PSP title', ids.pspTitle),
     row('PSP disc ID', ids.pspDiscId, { class: 'mono' }),

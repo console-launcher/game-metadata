@@ -3,7 +3,7 @@
 Notable changes per release. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/). `scripts/publish` uses the section of the version it releases as the release notes.
 
-## [Unreleased]
+## [0.8.0]
 
 - WIA images read like RVZ: bzip2, LZMA and LZMA2 groups decode (own bzip2 decoder, `lzma-rust2`), so a WIA gives its `opening.bnr`
   titles and logo, and an LZMA or bzip2 RVZ decodes too.
@@ -12,6 +12,9 @@ Notable changes per release. Format: [Keep a Changelog](https://keepachangelog.c
   `PIC1.PNG` on demand (`ImageKind::Background`), `ICON1.PMF` as bytes.
 - PS3 and Vita titles (`sony::read_ps3_title`, `read_vita_title` through a file callback) and Vita `.vpk` files: title, title id,
   region, icon.
+- Xbox: a `default.xbe` gives its title name (the UTF-16 name in its certificate) as `Ids::xbox_title`, and `ids::xbox::xbe_certificate` gives
+  the title id, name, region and version. An Xbox disc image (`.iso`, XDVDFS, trimmed or a full dump) is walked to its root
+  `default.xbe`, so an `.iso` gives `xbox_id` and `xbox_title` too. `GmIdField::XboxTitle` (10), `Ids.xboxTitle` (Kotlin) and `xboxTitle` (JSON).
 
 ## [0.7.1]
 

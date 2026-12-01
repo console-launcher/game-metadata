@@ -19,10 +19,6 @@ const PLAIN_MIN: usize = 0x20;
 /// RVZ and WIA keep the first 0x80 bytes of the disc, uncompressed, after header 1 (0x48) and four header-2 words.
 const CONTAINER_DISC_HEADER_AT: usize = 0x58;
 const CONTAINER_DISC_HEADER_SIZE: usize = 0x80;
-const XBE_BASE_AT: usize = 0x104;
-const XBE_CERT_AT: usize = 0x118;
-const XBE_CERT_TITLE_ID: i64 = 0x08;
-const XBE_CERT_REGION: i64 = 0xA0;
 
 /// The sales region an id names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -139,24 +135,10 @@ fn from_plain(h: &[u8]) -> DiscIdResult {
 }
 
 fn from_xbe(h: &[u8]) -> DiscIdResult {
-    if h.len() < XBE_CERT_AT + 4 {
-        return refused(DiscIdRefusal::TooShort);
+    match super::xbox::parse(h) {
+        Ok(cert) => DiscIdResult::Ok { id: cert.title_id, region: cert.region, system: DiscSystem::Xbox },
+        Err(reason) => refused(reason),
     }
-    let cert = u32le(h, XBE_CERT_AT) - u32le(h, XBE_BASE_AT);
-    if cert < 0 {
-        return refused(DiscIdRefusal::Unreadable);
-    }
-    if cert + XBE_CERT_REGION + 4 > h.len() as i64 {
-        return refused(DiscIdRefusal::TooShort);
-    }
-    let title = u32le(h, (cert + XBE_CERT_TITLE_ID) as usize);
-    let region = match u32le(h, (cert + XBE_CERT_REGION) as usize) & 7 {
-        1 => DiscRegion::NtscU,
-        2 => DiscRegion::NtscJ,
-        4 => DiscRegion::Pal,
-        _ => DiscRegion::Unknown,
-    };
-    DiscIdResult::Ok { id: alloc::format!("{title:08X}"), region, system: DiscSystem::Xbox }
 }
 
 fn region_of(c: u8) -> DiscRegion {

@@ -604,7 +604,7 @@ pub extern "system" fn Java_gamemeta_GameMeta_nativeIdsFd(
 }
 
 /// Strings of an ids handle, in `GmIdField` order: serial, game id, title id, CHD SHA-1, zip CRC, PSP title, PSP disc id,
-/// Xbox id, RA md5, primary id (null where there is none).
+/// Xbox id, RA md5, primary id, Xbox title (null where there is none).
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_gamemeta_GameMeta_nativeIdsStrings(
     mut env: JNIEnv,
@@ -628,6 +628,7 @@ pub extern "system" fn Java_gamemeta_GameMeta_nativeIdsStrings(
             ids.xbox_id.as_deref(),
             ids.ra_md5.as_deref(),
             ids.primary_id(),
+            ids.xbox_title.as_deref(),
         ];
         let Ok(array) = env.new_object_array(values.len() as i32, "java/lang/String", JObject::null()) else {
             return std::ptr::null_mut();

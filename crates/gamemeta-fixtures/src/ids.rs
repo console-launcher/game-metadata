@@ -318,6 +318,50 @@ pub fn xbe(title_id: u32, region: u32, base: u32, cert_at: usize) -> Vec<u8> {
     b.0
 }
 
+/// An Xbox `default.xbe` header like [`xbe`], with the title name (UTF-16, at most 40 units) and the certificate's version word.
+pub fn xbe_titled(title_id: u32, region: u32, name: &str, version: u32) -> Vec<u8> {
+    let mut b = xbe(title_id, region, 0x10000, 0x178);
+    for (i, u) in name.encode_utf16().take(40).enumerate() {
+        b[0x178 + 0xC + i * 2..0x178 + 0xC + i * 2 + 2].copy_from_slice(&u.to_le_bytes());
+    }
+    b[0x178 + 0xAC..0x178 + 0xB0].copy_from_slice(&version.to_le_bytes());
+    b
+}
+
+/// A trimmed Xbox disc image (XDVDFS, "xiso"): the volume descriptor at sector 32, the root directory at sector 33 holding `files`
+/// (a name and its bytes each; the entries chain through their right links in name order), the file data after it.
+pub fn xiso(files: &[(&str, &[u8])]) -> Vec<u8> {
+    const SECTOR: usize = 2048;
+    let mut sorted: Vec<&(&str, &[u8])> = files.iter().collect();
+    sorted.sort_by_key(|(n, _)| n.to_ascii_lowercase());
+    let mut dir = Vec::new();
+    let mut data_sector = 34 + 1;
+    let mut data = Vec::new();
+    for (i, (name, bytes)) in sorted.iter().enumerate() {
+        let len = 14 + name.len();
+        let padded = len.next_multiple_of(4);
+        let next = if i + 1 < sorted.len() { ((dir.len() + padded) / 4) as u16 } else { 0 };
+        let mut e = Le::new(padded);
+        e.u16(0, 0).u16(2, next).u32(4, data_sector as u32).u32(8, bytes.len() as u32);
+        e.0[12] = 0x20;
+        e.0[13] = name.len() as u8;
+        e.bytes(14, name.as_bytes());
+        dir.extend_from_slice(&e.0);
+        data.extend_from_slice(bytes);
+        data.resize(data.len().next_multiple_of(SECTOR), 0);
+        data_sector += bytes.len().div_ceil(SECTOR);
+    }
+    dir.resize(SECTOR, 0xFF);
+    let mut image = vec![0u8; 33 * SECTOR];
+    let mut vd = Le::new(32);
+    vd.bytes(0, b"MICROSOFT*XBOX*MEDIA").u32(0x14, 33).u32(0x18, SECTOR as u32);
+    image[32 * SECTOR..32 * SECTOR + 32].copy_from_slice(&vd.0);
+    image.extend_from_slice(&dir);
+    image.resize(35 * SECTOR, 0);
+    image.extend_from_slice(&data);
+    image
+}
+
 /// An iNES header: `NES\x1A`, the PRG and CHR sizes in 16 KiB / 8 KiB units, `flags6`.
 pub fn ines_header(prg_units: u8, chr_units: u8, flags6: u8) -> Vec<u8> {
     let mut b = vec![0u8; 16];

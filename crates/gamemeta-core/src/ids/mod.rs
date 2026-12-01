@@ -4,7 +4,7 @@
 
 //! The ids a game file carries in its header, the way a launcher keys a local game: PlayStation serials, GameCube/Wii
 //! game ids, 3DS / Wii / Wii U / Switch title ids, a CHD's raw SHA-1, the CRC-32 and size of the one ROM in a zip, a PSP
-//! game's `PARAM.SFO` fields, an Xbox title id and the RetroAchievements hash.
+//! game's `PARAM.SFO` fields, an Xbox title id and name, and the RetroAchievements hash.
 //!
 //! Like every reader here these read a few KB through a [`ByteSource`] (no I/O of their own) and give `None` for
 //! anything they do not recognize. A file that points at other files (a cue sheet at its track, a Wii U `.rpx` at its
@@ -24,6 +24,7 @@ pub mod psp;
 mod ra;
 pub(crate) use ra::WHOLE as RA_WHOLE;
 mod small;
+pub mod xbox;
 
 use alloc::boxed::Box;
 use alloc::string::String;
@@ -57,6 +58,8 @@ pub struct Ids {
     pub psp_disc_id: Option<String>,
     /// Xbox: the title id of a `default.xbe`, eight upper-case hex digits.
     pub xbox_id: Option<String>,
+    /// Xbox: the title name in the certificate of a `default.xbe` (from a bare `.xbe` or an XDVDFS disc image), trimmed.
+    pub xbox_title: Option<String>,
     /// RetroAchievements hash (lower-case hex MD5): never set by [`read`]; the caller fills it from [`RaHasher`] / [`ra_hash`].
     pub ra_md5: Option<String>,
 }
@@ -142,7 +145,7 @@ pub fn read<S: ByteSource + ?Sized>(source: &mut S, file_name: &str) -> Option<I
 /// | `.chd` | `chd_sha1` |
 /// | `.zip` | `zip_crc`, `zip_size` |
 /// | `.wad` `.3ds .cci .cxi .app .cia` `.nsp` `.wua` `.rpx` | `title_id` (the `.rpx` through `opener`) |
-/// | `.xbe` | `xbox_id` |
+/// | `.xbe`, and an Xbox disc image as `.iso` | `xbox_id`, `xbox_title` |
 pub fn read_with<S: ByteSource + ?Sized>(source: &mut S, file_name: &str, opener: &mut dyn Opener) -> Option<Ids> {
     let ext = file_name.rsplit_once('.').map_or("", |(_, e)| e).to_ascii_lowercase();
     let mut ids = Ids::default();
@@ -156,6 +159,7 @@ pub fn read_with<S: ByteSource + ?Sized>(source: &mut S, file_name: &str, opener
             let layout = iso9660::layout_of(source);
             ids.serial = playstation::serial(source);
             read_psp(source, layout, &mut ids);
+            set_xbox(&mut ids, xbox::certificate_of(source));
         }
         "gcm" | "rvz" | "wia" | "wbfs" | "ciso" | "gcz" => ids.game_id = gamecube::game_id(source),
         "bin" | "img" => ids.serial = playstation::serial(source),
@@ -171,11 +175,7 @@ pub fn read_with<S: ByteSource + ?Sized>(source: &mut S, file_name: &str, opener
         "nsp" => ids.title_id = small::nsp_title_id(source),
         "wua" => ids.title_id = wiiu::open_wua(source).and_then(|mut files| wiiu::title_id(&mut files)),
         "rpx" => ids.title_id = wiiu::title_id(&mut RpxFiles(opener)),
-        "xbe" => {
-            if let DiscIdResult::Ok { id, system: DiscSystem::Xbox, .. } = disc_id_of(source) {
-                ids.xbox_id = Some(id);
-            }
-        }
+        "xbe" => set_xbox(&mut ids, xbox::certificate_of(source)),
         _ => {}
     }
     (!ids.is_empty()).then_some(ids)
@@ -193,6 +193,12 @@ impl TitleFiles for RpxFiles<'_> {
     fn read(&mut self, path: &str, max: usize) -> Option<Vec<u8>> {
         let mut source = self.0.open(&alloc::format!("../{path}"))?;
         wiiu::read_all(&mut *source, max)
+    }
+}
+
+fn set_xbox(ids: &mut Ids, certificate: Option<xbox::Certificate>) {
+    if let Some(cert) = certificate {
+        (ids.xbox_id, ids.xbox_title) = (Some(cert.title_id), cert.title);
     }
 }
 

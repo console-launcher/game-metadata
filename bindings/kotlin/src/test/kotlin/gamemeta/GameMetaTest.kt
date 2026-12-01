@@ -237,6 +237,7 @@ class GameMetaTest {
         assertEquals(4096L, zip.zipSize)
         assertEquals("0100000000001000", GameMeta.readIds(idFixture("sample.nsp"), "game.nsp")?.titleId)
         assertEquals("4D530004", GameMeta.readIds(idFixture("sample.xbe"), "default.xbe")?.xboxId)
+        assertNull(GameMeta.readIds(idFixture("sample.xbe"), "default.xbe")?.xboxTitle)
         assertNull(GameMeta.readIds(ByteArray(64), "thing.xyz"))
     }
 
