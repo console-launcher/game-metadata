@@ -171,6 +171,38 @@ The table of systems (id, name, folder aliases, extensions) is one macro in `sys
 (`psx`, `ps2`, `3ds`, `genesis`, `master`, ...). Reads are bounded: the first sectors, the volume directory, one small file in it, or
 whatever the format's reader takes. Not detected from a header: Xbox 360 discs (folder or extension decide), CHD contents.
 
+### Group and dedupe API (`gamemeta_core::group`, `gamemeta_core::dedupe`)
+
+Which files of a library are one game, and which games are the same game listed twice. Rust only; no I/O (the caller passes the names
+and a reader for the small text files).
+
+```rust
+pub enum Kind { Single, Cue, Gdi, Image, Playlist, DiscSet, Folder }
+pub struct Entry { launch: String, kind: Kind, members: Vec<String>, discs: Vec<String> }
+pub fn group(names: &[&str], read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Vec<Entry>;
+```
+
+Every name lands once, as a launch file or a member (macOS `._` sidecars nowhere), entries in the order of their launch files. Order of
+rules: folder games (`Game/default.xbe`, `Game/code/*.rpx`, `Game/PS3_GAME/USRDIR/EBOOT.BIN`: everything under the folder is a member),
+then `.cue`/`.gdi` sheets (the tracks they name in their own folder, case-insensitive, a sheet that cannot be read names nothing), `.ccd`
+and `.mds` images (same-stem `.img .sub` / `.mdf`), then `.m3u`/`.m3u8` playlists (the entry is the playlist; each line that names a file
+of the folder is a disc, a disc that is a sheet brings its tracks, a playlist of playlists lists the discs of both; loops end), then
+`Disc N` / `CD N` / `Disk N` / `Disc N of M` files of one folder, title and tags that no playlist covers: two or more distinct numbers are
+one `DiscSet` launched by the lowest. Not done: a 3DS title with its update and DLC beside it (their title ids differ), `.m3u` generation.
+
+```rust
+pub struct Title { key: String, region: Option<String>, revision: Option<String> }     // title_of(name)
+pub struct Candidate { name: String, ids: Vec<String>, region: Option<String> }
+pub fn same_game(a: &Candidate, b: &Candidate) -> bool;
+pub fn format_rank(file_name: &str) -> u8;                                              // m3u 0, chd 1, cue/gdi/ccd/mds 2, other 3, archive 5
+pub fn clusters(candidates: &[Candidate]) -> Vec<Vec<usize>>;                           // best form first inside each
+```
+
+Ids first: a shared id is one game; both sides having ids and sharing none is two games whatever the names say. Otherwise the title
+(tags and punctuation removed, `, The` moved to the front) must be equal, the revisions (`Rev 1`, `v1.1`) equal, and the regions equal when
+both are known (a header region beats the name's; a missing one fits any). An entry joins the first cluster it is the same game as every
+member of, so a region-free playlist cannot make a USA and a Europe entry one game. The caller compares entries of one system only.
+
 ### Ids API (`gamemeta_core::ids`)
 
 ```rust

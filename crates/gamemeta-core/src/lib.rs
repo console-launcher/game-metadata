@@ -25,9 +25,11 @@ extern crate alloc;
 
 mod bzip2;
 pub mod carts;
+pub mod dedupe;
 mod deflate;
 mod formats;
 pub mod gc;
+pub mod group;
 pub mod ids;
 mod image;
 mod info;

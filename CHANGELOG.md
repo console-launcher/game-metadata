@@ -3,6 +3,18 @@
 Notable changes per release. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/). `scripts/publish` uses the section of the version it releases as the release notes.
 
+## [0.10.0]
+
+- `group`: which files of a folder make one game and which one a player opens (`group::group`). A `.cue` or `.gdi` with its tracks, a CloneCD
+  `.ccd` with its `.img` and `.sub`, an Alcohol `.mds` with its `.mdf`, a playlist (`.m3u`, nested ones too) with the discs it lists, `Disc 1`,
+  `Disc 2` files of one title with no playlist (launched by disc one), and folder games (Xbox `default.xbe`, Wii U `code/*.rpx`, PS3
+  `PS3_GAME/USRDIR/EBOOT.BIN`) are one entry each, with the other files as members that are never entries of their own. Sheets are read by the
+  caller (`read`), names match ignoring case, a sheet that cannot be read names nothing, macOS `._` sidecars are dropped.
+- `dedupe`: the same game listed twice (`dedupe::clusters`, `same_game`, `title_of`, `format_rank`). Header ids first (a shared id is one game,
+  ids with none shared are two), then the title without its tags compared with the region and revision tags (`(USA)`, `(Rev 1)`); a missing
+  region fits any. A cluster lists its best form first: playlist, `.chd`, sheet, bare ROM, archive.
+- Rust only for now: no C, Kotlin or CLI binding for either module yet.
+
 ## [0.9.0]
 
 - `system`: which system a game file belongs to (`system::identify`). The file's header first (an Xbox image or `default.xbe`,

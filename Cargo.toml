@@ -3,21 +3,21 @@ resolver = "3"
 members = ["crates/gamemeta-core", "crates/gamemeta-fixtures", "crates/gamemeta-ffi", "crates/gamemeta-jni", "crates/gamemeta-cli", "crates/gamemeta-json", "crates/gamemeta-wasm", "crates/banner3ds-scene", "crates/banner3ds-soft", "crates/banner3ds-gles", "crates/banner3ds-export"]
 
 [workspace.package]
-version = "0.9.0"
+version = "0.10.0"
 edition = "2024"
 rust-version = "1.87"
 license = "MPL-2.0"
 publish = false
 
 [workspace.dependencies]
-gamemeta-core = { path = "crates/gamemeta-core", version = "0.9.0" }
-gamemeta-ffi = { path = "crates/gamemeta-ffi", version = "0.9.0" }
-gamemeta-json = { path = "crates/gamemeta-json", version = "0.9.0" }
+gamemeta-core = { path = "crates/gamemeta-core", version = "0.10.0" }
+gamemeta-ffi = { path = "crates/gamemeta-ffi", version = "0.10.0" }
+gamemeta-json = { path = "crates/gamemeta-json", version = "0.10.0" }
 gamemeta-fixtures = { path = "crates/gamemeta-fixtures" }
-banner3ds-scene = { path = "crates/banner3ds-scene", version = "0.9.0" }
-banner3ds-soft = { path = "crates/banner3ds-soft", version = "0.9.0" }
-banner3ds-gles = { path = "crates/banner3ds-gles", version = "0.9.0" }
-banner3ds-export = { path = "crates/banner3ds-export", version = "0.9.0" }
+banner3ds-scene = { path = "crates/banner3ds-scene", version = "0.10.0" }
+banner3ds-soft = { path = "crates/banner3ds-soft", version = "0.10.0" }
+banner3ds-gles = { path = "crates/banner3ds-gles", version = "0.10.0" }
+banner3ds-export = { path = "crates/banner3ds-export", version = "0.10.0" }
 libm = "0.2.16"
 
 [workspace.lints.rust]
