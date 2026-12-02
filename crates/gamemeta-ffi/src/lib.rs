@@ -24,6 +24,7 @@ pub mod fd;
 pub mod ids;
 pub mod render;
 pub mod scene;
+pub mod system;
 pub mod wii_banner;
 
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
@@ -32,6 +33,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 pub use ids::*;
 pub use render::*;
 pub use scene::*;
+pub use system::*;
 pub use wii_banner::*;
 
 use gamemeta_core::wiiu::{self, TitleFiles};

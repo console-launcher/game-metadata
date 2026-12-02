@@ -19,7 +19,7 @@
 mod disc_id;
 mod gamecube;
 pub(crate) mod iso9660;
-mod playstation;
+pub(crate) mod playstation;
 pub mod psp;
 mod ra;
 pub(crate) use ra::WHOLE as RA_WHOLE;

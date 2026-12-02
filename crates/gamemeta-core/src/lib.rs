@@ -38,6 +38,7 @@ pub mod png;
 mod sha256;
 pub mod sony;
 mod source;
+pub mod system;
 pub(crate) mod text;
 pub mod threeds;
 pub mod wii;

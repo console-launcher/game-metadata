@@ -7,6 +7,7 @@
 use std::fmt::Write;
 
 use gamemeta_core::ids::Ids;
+use gamemeta_core::system::Identity;
 use gamemeta_core::{GameInfo, RgbaImage};
 
 /// `s` as a JSON string literal appended to `out`.
@@ -175,6 +176,22 @@ pub fn ids(ids: Option<&Ids>) -> String {
     o
 }
 
+/// `identity` as one line of JSON: `system` (the id, or `null`), `reason`, `confidence` (`none`, `low`, `medium`, `high`) and `candidates`.
+pub fn identity(identity: &Identity) -> String {
+    let mut o = String::from("{\"system\":");
+    opt_string(&mut o, identity.system.map(|s| s.id()));
+    let confidence = ["none", "low", "medium", "high"][identity.confidence as usize];
+    let _ = write!(o, ",\"reason\":\"{}\",\"confidence\":\"{confidence}\",\"candidates\":[", identity.reason.as_str());
+    for (n, system) in identity.candidates.iter().enumerate() {
+        if n > 0 {
+            o.push(',');
+        }
+        string(&mut o, system.id());
+    }
+    o.push_str("]}");
+    o
+}
+
 #[cfg(test)]
 mod tests {
     use gamemeta_core::SliceSource;
@@ -202,6 +219,28 @@ mod tests {
             json.contains(r#""gameId":"SMPL","makerCode":"01","headerTitle":null,"icon":{"width":32,"height":32}"#)
         );
         assert!(json.contains(r#""animation":[10,8]"#));
+    }
+
+    #[test]
+    fn an_identity_as_json() {
+        use gamemeta_core::system::identify_path;
+        assert_eq!(
+            super::identity(&identify_path("/roms/XBOX/game.iso")),
+            r#"{"system":"xbox","reason":"folder","confidence":"medium","candidates":[]}"#
+        );
+        assert_eq!(
+            super::identity(&identify_path("game.gba")),
+            r#"{"system":"gba","reason":"extension_unique","confidence":"low","candidates":[]}"#
+        );
+        let json = super::identity(&identify_path("game.chd"));
+        assert!(
+            json.starts_with(r#"{"system":null,"reason":"ambiguous","confidence":"none","candidates":["#),
+            "{json}"
+        );
+        assert_eq!(
+            super::identity(&identify_path("readme.txt")),
+            r#"{"system":null,"reason":"unknown","confidence":"none","candidates":[]}"#
+        );
     }
 
     #[test]

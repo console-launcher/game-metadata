@@ -62,6 +62,7 @@ gamemeta-jni        cdylib `gamemeta_jni`: JNI entry points for bindings/kotlin,
 gamemeta-cli        `gamemeta [info] <file>...` -> JSON lines (a Wii U `.rpx` is read through the folders beside its `code/`);
                     `gamemeta scene <file>...` -> the banner scene as JSON, one line per file (`null` when there is none);
                     `gamemeta ids <file>...` -> the ids as JSON, one line per file, with the RA MD5 (siblings read from the file's folder);
+                    `gamemeta system <file>...` -> the system of each file (`system`, `reason`, `confidence`, `candidates`) as JSON;
                     `gamemeta render <file> [--t <s>] [--size WxH] -o out.png` -> one CPU-rendered frame (default 0 s, 400x240).
                     `gamemeta banner3ds <file> --gif|--webp [--scale 1|2|3] -o out` -> the banner's animation (the intro once, one loop) as a GIF or
                     animated WebP, drawn by the CPU renderer (MP4 is the website's: it needs the browser's video encoder).
@@ -141,6 +142,35 @@ pub fn checksum_matches<S: ByteSource + ?Sized>(source: &mut S, file_name: &str)
 header) and otherwise gives nothing: a title is never guessed. `checksum_matches` covers the Game Boy global checksum, the
 Genesis word sum (also through SMD interleave) and the Master System sum; it is `None` for the rest.
 
+### System API (`gamemeta_core::system`)
+
+Which system a game file belongs to. An extension alone is often ambiguous (`.iso` is a PlayStation, PlayStation 2, Xbox, GameCube,
+Wii or PSP disc) and a folder can be named for the wrong system, so the evidence is taken strongest first:
+
+```rust
+pub enum System { Nes, Snes, Gba, ThreeDs, Psx, Ps2, Xbox, ... }          // non_exhaustive; System::ALL; id() ("psx", "xbox", "3ds"), name(), from_id(), extensions()
+pub enum Reason { Header, Folder, ExtensionUnique, Ambiguous, Unknown }    // as_str(): header, folder, extension_unique, ambiguous, unknown
+pub enum Confidence { None, Low, Medium, High }
+pub struct Identity { system: Option<System>, confidence, reason, candidates: Vec<System> }   // candidates only when Ambiguous
+pub fn identify<S: ByteSource + ?Sized>(source: &mut S, path: &str, opener: &mut dyn Opener) -> Identity;
+pub fn identify_path(path: &str) -> Identity;                              // folders and extension only
+```
+
+1. **Header** (High). Disc images (`.iso .xiso .img .mdf .bin`, and the first data track of a `.cue`, raw 2352-byte sectors too):
+   GameCube / Wii magic, an Xbox `default.xbe` (bare, or in an XDVDFS volume), `SYSTEM.CNF` (`BOOT` = PlayStation, `BOOT2` = PlayStation 2),
+   `PSP_GAME/PARAM.SFO` (PSP), `PS3_GAME/PARAM.SFO` (PS3), a Saturn / Sega CD / Dreamcast name in the first sector. Every other file
+   goes through `read`, so cartridges, DS (unit code 3 is `Ndsi`), 3DS, Wii WADs, Wii U, Vita and a zip of a ROM report their platform. A CHD
+   has no header to read here. A source that is empty or fails gives no header.
+2. **Folder** (Medium). The nearest folder (either separator) whose name, with case and punctuation ignored, is a system's id, name or
+   alias, and whose system holds files of this extension (its own, its `also` list, an archive or playlist, or any when it lists none
+   because it is arcade or folder-only). So `.txt`, `.sav` and `.jpg` in an `XBOX` folder are not Xbox games, and a `.gba` in `PSX` is a GBA.
+3. **Extension** (Low). An extension only one system lists. Several: `Ambiguous` with the candidates. None, or a document
+   (`txt pdf html doc docx`): `Unknown`.
+
+The table of systems (id, name, folder aliases, extensions) is one macro in `system/table.rs`; ids are the short names CL uses
+(`psx`, `ps2`, `3ds`, `genesis`, `master`, ...). Reads are bounded: the first sectors, the volume directory, one small file in it, or
+whatever the format's reader takes. Not detected from a header: Xbox 360 discs (folder or extension decide), CHD contents.
+
 ### Ids API (`gamemeta_core::ids`)
 
 ```rust
@@ -193,6 +223,13 @@ const char *gm_scene_texture_name(const GmScene *scene, uint32_t index);
 const uint8_t *gm_scene_texture_pixels(const GmScene *scene, uint32_t index, uint32_t *w, uint32_t *h);
 const char *gm_scene_unsupported(const GmScene *scene, uint32_t index);         /* e.g. "dot3-combiner" */
 void        gm_scene_free(GmScene *scene);
+/* added in 0.9.0 (ABI stays 1): which system a file belongs to. GmIdentity is opaque, freed with gm_identity_free */
+GmStatus    gm_identify_bytes(const uint8_t *data, size_t len, const char *path, GmOpenFn open, void *open_user, GmIdentity **out);   /* len 0: by the path alone; also _callback and _fd */
+const char *gm_identity_system(const GmIdentity *id);      /* "psx", "xbox", ...; NULL when none */
+const char *gm_identity_reason(const GmIdentity *id);      /* header, folder, extension_unique, ambiguous, unknown */
+const char *gm_identity_candidates(const GmIdentity *id);  /* comma-separated system ids when ambiguous, else "" */
+uint32_t    gm_identity_confidence(const GmIdentity *id);  /* 0 none, 1 extension, 2 folder, 3 header */
+void        gm_identity_free(GmIdentity *id);
 /* added in 0.4.0 (ABI stays 1): ids, the RA hasher, disc ids. GmIds is opaque, freed with gm_ids_free */
 typedef struct { uint64_t size; GmReadFn read; void *user_data; void (*close)(void *user_data); } GmOpened;   /* one file beside the game file */
 typedef int32_t (*GmOpenFn)(void *user, const char *path, GmOpened *out);   /* path relative to the game file's folder; 0 ok, 1 none, else error */

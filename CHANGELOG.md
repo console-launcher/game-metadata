@@ -3,6 +3,17 @@
 Notable changes per release. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/). `scripts/publish` uses the section of the version it releases as the release notes.
 
+## [0.9.0]
+
+- `system`: which system a game file belongs to (`system::identify`). The file's header first (an Xbox image or `default.xbe`,
+  a PlayStation `SYSTEM.CNF` with `BOOT` or `BOOT2`, a PSP or PS3 `PARAM.SFO`, a GameCube or Wii disc, a Saturn, Sega CD or
+  Dreamcast disc, and every cartridge, DS, 3DS, Wii and Vita format), then the nearest folder named for a system (`XBOX`, `PSX`,
+  `ps1`, `n3ds`, `Sony - PlayStation 2`: case and punctuation ignored), then an extension only one system uses; otherwise the
+  systems that share it. Each answer says why (`header`, `folder`, `extension_unique`, `ambiguous`, `unknown`) and how sure.
+  An Xbox ISO in a `PSX` folder is Xbox; an unreadable `.iso` in an `XBOX` folder is Xbox.
+- C API `gm_identify_bytes`, `gm_identify_callback`, `gm_identify_fd` and `gm_identity_*`; Kotlin `GameMeta.identify`
+  (`SystemIdentity`); `gamemeta system <file>` and `gamemeta_json::identity`.
+
 ## [0.8.0]
 
 - WIA images read like RVZ: bzip2, LZMA and LZMA2 groups decode (own bzip2 decoder, `lzma-rust2`), so a WIA gives its `opening.bnr`

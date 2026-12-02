@@ -61,8 +61,40 @@ fn find_serial(text: &str) -> Option<String> {
     None
 }
 
+/// Which PlayStation a disc boots on: `BOOT2` in its `SYSTEM.CNF` is a PlayStation 2, `BOOT` a PlayStation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Console {
+    One,
+    Two,
+}
+
+/// The console the `SYSTEM.CNF` of the disc image in `source` names, the layout told by its first bytes.
+pub(crate) fn console<S: ByteSource + ?Sized>(source: &mut S, layout: Layout) -> Option<Console> {
+    let text = latin1(&iso9660::read_file(source, layout, "SYSTEM.CNF", CNF_LIMIT)?);
+    let mut found = None;
+    for line in text::lines(&text).map(text::trim) {
+        let key = text::trim(line.split_once('=').map_or("", |(k, _)| k));
+        if key.eq_ignore_ascii_case("BOOT2") {
+            return Some(Console::Two);
+        }
+        if key.eq_ignore_ascii_case("BOOT") {
+            found = Some(Console::One);
+        }
+    }
+    found
+}
+
 /// The serial of the first data track of a cue sheet, read from the track file `opener` opens by the name the sheet gives.
 pub(crate) fn serial_from_cue<S: ByteSource + ?Sized>(cue: &mut S, opener: &mut dyn Opener) -> Option<String> {
+    let (mut track, layout) = first_data_track(cue, opener)?;
+    serial_in(&mut *track, layout)
+}
+
+/// The first data (not audio) track of a cue sheet, opened through `opener`, and the layout its mode names.
+pub(crate) fn first_data_track<'a, S: ByteSource + ?Sized>(
+    cue: &mut S,
+    opener: &'a mut dyn Opener,
+) -> Option<(alloc::boxed::Box<dyn ByteSource + 'a>, Layout)> {
     let size = cue.size().min(CNF_LIMIT);
     let text = latin1(&get(cue, 0, size)?);
     let mut file: Option<String> = None;
@@ -82,13 +114,13 @@ pub(crate) fn serial_from_cue<S: ByteSource + ?Sized>(cue: &mut S, opener: &mut 
             if mode == "AUDIO" {
                 continue;
             }
-            let mut track = opener.open(file.as_deref()?)?;
+            let track = opener.open(file.as_deref()?)?;
             let layout = match mode {
                 "MODE1/2352" => Layout::Raw { head: 16 },
                 "MODE2/2352" => Layout::Raw { head: 24 },
                 _ => Layout::Plain,
             };
-            return serial_in(&mut *track, layout);
+            return Some((track, layout));
         }
     }
     None

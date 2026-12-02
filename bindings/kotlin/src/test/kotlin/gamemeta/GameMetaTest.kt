@@ -11,6 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** Loads the host library and reads the committed synthetic fixture (see scripts/kotlin-test). */
 class GameMetaTest {
@@ -261,6 +262,34 @@ class GameMetaTest {
         assertNull(GameMeta.readIds(idFixture("sample.cue"), "sample.cue", FileOpener { null }))
         val broken = FileOpener { object : FileSource { override val size = 1L shl 20; override fun read(offset: Long, length: Int): ByteArray = throw IOException("gone") } }
         assertNull(GameMeta.readIds(idFixture("sample.cue"), "sample.cue", broken))
+    }
+
+    @Test
+    fun `identifies the system by header, then folder, then extension`() {
+        // The header wins over a folder named for another system.
+        val ps2 = GameMeta.identify(idFixture("sample-ps2.iso"), "/roms/XBOX/game.iso")
+        assertEquals(SystemIdentity("ps2", IdentityReason.HEADER, IdentityConfidence.HIGH, emptyList()), ps2)
+        assertEquals("xbox", GameMeta.identify(idFixture("sample.xbe"), "/roms/PSX/default.xbe").system)
+        // An unreadable file falls back to its folder, then to its extension.
+        assertEquals(SystemIdentity("xbox", IdentityReason.FOLDER, IdentityConfidence.MEDIUM, emptyList()), GameMeta.identify(ByteArray(0), "/roms/XBOX/game.iso"))
+        assertEquals(SystemIdentity("gba", IdentityReason.EXTENSION_UNIQUE, IdentityConfidence.LOW, emptyList()), GameMeta.identify(ByteArray(0), "game.gba"))
+        val ambiguous = GameMeta.identify(ByteArray(0), "game.iso")
+        assertEquals(Pair(null, IdentityReason.AMBIGUOUS), Pair(ambiguous.system, ambiguous.reason))
+        assertTrue("psx" in ambiguous.candidates && "xbox" in ambiguous.candidates)
+        assertEquals(IdentityReason.UNKNOWN, GameMeta.identify(ByteArray(0), "/roms/XBOX/readme.txt").reason)
+    }
+
+    @Test
+    fun `a cue sheet is identified from its first track through the opener`() {
+        val bin = idFixture("sample.bin")
+        val opener = FileOpener { path ->
+            if (path != "sample.bin") null else object : FileSource {
+                override val size = bin.size.toLong()
+                override fun read(offset: Long, length: Int) = source(bin).read(offset, length)
+            }
+        }
+        assertEquals("ps2", GameMeta.identify(idFixture("sample.cue"), "/roms/PSX/sample.cue", opener).system)
+        assertEquals(IdentityReason.FOLDER, GameMeta.identify(idFixture("sample.cue"), "/roms/PSX/sample.cue").reason)
     }
 
     @Test

@@ -118,9 +118,9 @@ impl Drop for OpenedSource {
     }
 }
 
-struct BoundOpener {
-    open: Option<GmOpenFn>,
-    user_data: *mut c_void,
+pub(crate) struct BoundOpener {
+    pub(crate) open: Option<GmOpenFn>,
+    pub(crate) user_data: *mut c_void,
 }
 
 impl Opener for BoundOpener {

@@ -11,6 +11,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use gamemeta::ids::{GmIds, read_ids};
 use gamemeta::scene::{GmScene, read_scene};
+use gamemeta::system::{GmIdentity, identify_source};
 use gamemeta::wii_banner::{GmWiiBanner, GmWiiBannerCount, read_banner};
 use gamemeta::{GM_ABI_VERSION, GmStatus, image_kind, read_tracked, wua_image};
 use gamemeta_core::ids::{DiscIdRefusal, DiscIdResult, DiscRegion, DiscSystem, Opener, RaHasher};
@@ -601,6 +602,65 @@ pub extern "system" fn Java_gamemeta_GameMeta_nativeIdsFd(
         let mut files = JniOpener { env: &mut env, opener: (!opener.is_null()).then_some(&opener) };
         ids_handle(gamemeta::fd::open(fd).and_then(|file| read_ids(file, &file_name, &mut files)))
     })
+}
+
+/// The identity of `bytes`, the file at `path`: system id (null when none), reason, confidence (0 to 3) and the candidate ids
+/// joined by commas; null when an argument is bad.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_gamemeta_GameMeta_nativeIdentifyBytes(
+    mut env: JNIEnv,
+    _class: JClass,
+    bytes: JByteArray,
+    path: JString,
+    opener: JObject,
+) -> jobjectArray {
+    guard(std::ptr::null_mut(), || {
+        let (Some(path), Ok(bytes)) = (name(&mut env, &path), env.convert_byte_array(&bytes)) else {
+            return std::ptr::null_mut();
+        };
+        let mut files = JniOpener { env: &mut env, opener: (!opener.is_null()).then_some(&opener) };
+        let identity = identify_source(SliceSource::new(&bytes), &path, &mut files);
+        identity_strings(&mut env, &identity)
+    })
+}
+
+/// [`Java_gamemeta_GameMeta_nativeIdentifyBytes`] for the open descriptor `fd` (borrowed); null when it cannot be opened.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_gamemeta_GameMeta_nativeIdentifyFd(
+    mut env: JNIEnv,
+    _class: JClass,
+    fd: jint,
+    path: JString,
+    opener: JObject,
+) -> jobjectArray {
+    guard(std::ptr::null_mut(), || {
+        let Some(path) = name(&mut env, &path) else { return std::ptr::null_mut() };
+        let Ok(file) = gamemeta::fd::open(fd) else { return std::ptr::null_mut() };
+        let mut files = JniOpener { env: &mut env, opener: (!opener.is_null()).then_some(&opener) };
+        let identity = identify_source(file, &path, &mut files);
+        identity_strings(&mut env, &identity)
+    })
+}
+
+fn identity_strings(env: &mut JNIEnv, identity: &GmIdentity) -> jobjectArray {
+    let id = identity.identity();
+    let confidence = (id.confidence as u32).to_string();
+    let candidates = id.candidates.iter().map(|s| s.id()).collect::<Vec<_>>().join(",");
+    let values =
+        [id.system.map(|s| s.id()), Some(id.reason.as_str()), Some(confidence.as_str()), Some(candidates.as_str())];
+    let Ok(array) = env.new_object_array(values.len() as i32, "java/lang/String", JObject::null()) else {
+        return std::ptr::null_mut();
+    };
+    for (i, v) in values.into_iter().enumerate() {
+        if let Some(s) = v {
+            let Ok(js) = env.new_string(s) else { return std::ptr::null_mut() };
+            if env.set_object_array_element(&array, i as i32, &js).is_err() {
+                return std::ptr::null_mut();
+            }
+            let _ = env.delete_local_ref(js);
+        }
+    }
+    array.into_raw()
 }
 
 /// Strings of an ids handle, in `GmIdField` order: serial, game id, title id, CHD SHA-1, zip CRC, PSP title, PSP disc id,

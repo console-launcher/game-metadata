@@ -18,6 +18,7 @@ game-metadata is an independent project. It is not affiliated with, authorized, 
 | `gc` | `.iso .gcm .ciso .gcz .rvz .wia` | `opening.bnr` (BNR1/BNR2) titles, banner image, region, header title, game id |
 | `wii` | the disc containers + `.wbfs .wia`, `.wad` | header title, game id, region; from an RVZ or WIA (any compression) also `opening.bnr` titles and the logo; WAD title id and game id |
 | `ids` | by extension: `.iso` (PS1/PS2 serial from `SYSTEM.CNF`, PSP `PARAM.SFO`, GC/Wii id), `.bin/.img` (raw 2048 or 2352-byte sectors, mode 1 or 2), `.cue` (first data track via the opener), `.pbp`, `.chd`, `.zip`, `.nsp`, `.xbe` (and an Xbox disc image as `.iso`), `.wad`, `.3ds`/`.cia`, `.rpx`/`.wua`, the GC/Wii containers; RA hashing by name | serial (normalized `SLUS00003`), game id, title id, CHD raw SHA-1, zip ROM CRC-32 + size, PSP title + disc id, Xbox title id + name, RA MD5, disc id with region/console or the reason for none |
+| `system` | any file name, plus its bytes where the format has a header | which system a game file belongs to: a header that proves it (Xbox image, PlayStation `BOOT` vs `BOOT2`, PSP/PS3 `PARAM.SFO`, GC/Wii magic, Sega discs, cartridges, 3DS, DS, Wii, Vita), then the nearest folder named for a system (`XBOX`, `PSX`, `ps1`, `n3ds`, ...), then an extension one system uses; else the systems that share the extension |
 | `carts` | Game Boy / Color `.gb .gbc .sgb`, Game Boy Advance `.gba .agb`, Nintendo 64 `.z64 .v64 .n64`, SNES `.sfc .smc .swc .fig`, NES `.nes`, Genesis / 32X `.md .gen .smd .32x` (and a Genesis `.bin`), Master System / Game Gear `.sms .gg`, or one ROM in a `.zip` | title, game code, maker, version, regions and every header field as JSON; header checks (checksum matching is a separate opt-in call) |
 | `sony` | PSP `EBOOT.PBP` and PSP `.iso`; PS3 and Vita title folders through a file callback; Vita `.vpk` | title, disc or title id, region, `ICON0.PNG` icon, `PIC1.PNG` background on demand, `ICON1.PMF` bytes; PS3 per-language titles |
 | `wiiu` | unpacked title (via `.rpx`), `.wua` | titles (12), publisher, ids, region, icon, boot media sizes, splashes on demand |
@@ -121,6 +122,7 @@ CLI:
 ```sh
 cargo run -p gamemeta-cli -- game.3ds                       # one JSON object per file
 cargo run -p gamemeta-cli -- ids game.cue                   # serials, game ids, checksums, RA hashes
+cargo run -p gamemeta-cli -- system game.iso                # the system, why, and how sure
 cargo run -p gamemeta-cli -- render game.3ds -o banner.png  # a banner frame
 ```
 

@@ -194,6 +194,9 @@ typedef enum {
 // own copy of the scene, so the scene handle may be freed first.
 typedef struct GmGles GmGles;
 
+// The answer of a system identification: opaque, freed with [`gm_identity_free`].
+typedef struct GmIdentity GmIdentity;
+
 // The result of an ids read: opaque, freed with [`gm_ids_free`].
 typedef struct GmIds GmIds;
 
@@ -592,6 +595,68 @@ const uint8_t *gm_scene_texture_pixels(const GmScene *scene,
 
 // The `index`th unsupported-feature flag (sorted), e.g. `dot3-combiner`, or null when out of range.
 const char *gm_scene_unsupported(const GmScene *scene, uint32_t index);
+
+// Identifies the file at `path` (`/` or `\` separators, UTF-8, NUL-terminated: its folders and extension count as well as
+// its bytes), whose contents are the `len` bytes at `data` (pass `len` 0 to go by the path alone). `open` (may be null) opens
+// files beside it, as for `gm_ids_read_bytes`. A file that proves nothing is still answered ([`gm_identity_system`] null);
+// [`GmStatus::Ok`] means `*out` is a handle to free with [`gm_identity_free`].
+//
+// Safety: `data` points to `len` readable bytes (may be null when `len` is 0); `path` is a NUL-terminated string; `open`
+// honours the [`GmOpenFn`] contract with `open_user`; `out` is writable.
+GmStatus gm_identify_bytes(const uint8_t *data,
+                           size_t len,
+                           const char *path,
+                           Option_GmOpenFn open,
+                           void *open_user,
+                           GmIdentity **out);
+
+// Like [`gm_identify_bytes`] for a file of `size` bytes read through `read` (see `gm_read_callback`).
+//
+// Safety: as [`gm_identify_bytes`]; `read` honours the [`GmReadFn`] contract.
+GmStatus gm_identify_callback(uint64_t size,
+                              Option_GmReadFn read,
+                              void *user_data,
+                              const char *path,
+                              Option_GmOpenFn open,
+                              void *open_user,
+                              GmIdentity **out);
+
+// Like [`gm_identify_bytes`] for an open, readable, seekable file descriptor (positioned reads; not moved, not closed).
+// [`GmStatus::ErrUnsupported`] where there are no POSIX descriptors.
+//
+// Safety: as [`gm_identify_bytes`]; `fd` stays open for the call.
+GmStatus gm_identify_fd(int fd,
+                        const char *path,
+                        Option_GmOpenFn open,
+                        void *open_user,
+                        GmIdentity **out);
+
+// The id of the system (`psx`, `xbox`, `3ds`) as a NUL-terminated string owned by the handle, or null when none was chosen
+// (an ambiguous or unknown file) or the handle is null.
+//
+// Safety: `identity` is a live handle or null.
+const char *gm_identity_system(const GmIdentity *identity);
+
+// What decided it: `header`, `folder`, `extension_unique`, `ambiguous` or `unknown`; null for a null handle.
+//
+// Safety: `identity` is a live handle or null.
+const char *gm_identity_reason(const GmIdentity *identity);
+
+// The ids of the systems that share the extension, comma-separated, when the reason is `ambiguous`; an empty string
+// otherwise; null for a null handle.
+//
+// Safety: `identity` is a live handle or null.
+const char *gm_identity_candidates(const GmIdentity *identity);
+
+// How sure: 0 none, 1 the extension, 2 a folder name, 3 the file's header. 0 for a null handle.
+//
+// Safety: `identity` is a live handle or null.
+uint32_t gm_identity_confidence(const GmIdentity *identity);
+
+// Frees an identity handle. Null is ignored.
+//
+// Safety: `identity` came from an identify entry point and is not used again.
+void gm_identity_free(GmIdentity *identity);
 
 // Reads the channel banner of the `len` bytes at `data`: an RVZ disc image, an `opening.bnr` (or a channel's
 // `00000000.app`), or a `meta/banner.bin` archive (plain, LZ77 or IMD5 wrapped), told by content. On [`GmStatus::Ok`] `*out` is

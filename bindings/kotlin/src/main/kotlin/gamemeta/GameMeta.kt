@@ -199,6 +199,29 @@ object GameMeta {
     fun readIds(fd: Int, fileName: String, opener: FileOpener? = null): Ids? =
         result(nativeIdsFd(fd, fileName, opener), ::decodeIds, ::nativeIdsFree)
 
+    /**
+     * The system the file [path] belongs to: its header first (an Xbox image, a PlayStation `SYSTEM.CNF`, a cartridge or 3DS
+     * header and so on), then the nearest folder named for a system (`XBOX`, `ps1`, `Sony - PlayStation 2`), then an extension only
+     * one system uses. [bytes] are the file's contents (empty to go by the path alone), [path] uses `/` or `\` and its
+     * extension and folders count; [opener] serves files beside it (a cue sheet's tracks). A file that proves nothing is still
+     * answered: [SystemIdentity.system] is null and the [SystemIdentity.reason] says why.
+     */
+    fun identify(bytes: ByteArray, path: String, opener: FileOpener? = null): SystemIdentity =
+        decodeIdentity(nativeIdentifyBytes(bytes, path, opener))
+
+    /**
+     * [identify] for the open, seekable descriptor [fd] (positioned reads; neither moved nor closed).
+     * @throws IOException when the descriptor cannot be read.
+     */
+    fun identify(fd: Int, path: String, opener: FileOpener? = null): SystemIdentity =
+        decodeIdentity(nativeIdentifyFd(fd, path, opener))
+
+    private fun decodeIdentity(s: Array<String?>?): SystemIdentity {
+        if (s == null || s.size < 4) throw IOException("game-metadata: the file could not be read")
+        val reason = IdentityReason.entries.first { it.key == s[1] }
+        return SystemIdentity(s[0], reason, IdentityConfidence.entries[s[2]!!.toInt()], s[3]!!.split(',').filter { it.isNotEmpty() })
+    }
+
     private fun decodeIds(handle: Long): Ids {
         val s = nativeIdsStrings(handle) ?: throw IllegalStateException("game-metadata: no id strings")
         return Ids(s[0], s[1], s[2], s[3], s[4], nativeIdsZipSize(handle).takeIf { it >= 0 }, s[5], s[6], s[7], s[9], s.getOrNull(10))
@@ -269,6 +292,8 @@ object GameMeta {
     @JvmStatic private external fun nativeGlesDestroy(gles: Long)
     @JvmStatic private external fun nativeIdsBytes(bytes: ByteArray, fileName: String, opener: FileOpener?): Long
     @JvmStatic private external fun nativeIdsFd(fd: Int, fileName: String, opener: FileOpener?): Long
+    @JvmStatic private external fun nativeIdentifyBytes(bytes: ByteArray, path: String, opener: FileOpener?): Array<String?>?
+    @JvmStatic private external fun nativeIdentifyFd(fd: Int, path: String, opener: FileOpener?): Array<String?>?
     @JvmStatic private external fun nativeIdsStrings(handle: Long): Array<String?>?
     @JvmStatic private external fun nativeIdsZipSize(handle: Long): Long
     @JvmStatic private external fun nativeIdsFree(handle: Long)

@@ -77,6 +77,17 @@ fn ids_line(path: &str, source: &mut FileSource) -> String {
     json::ids(ids.as_ref())
 }
 
+/// The system of the file at `path` (its header, then its folders, then its extension) as JSON.
+fn system_line(path: &str, source: &mut FileSource) -> String {
+    let dir = std::path::Path::new(path).parent().map(std::path::Path::to_path_buf).unwrap_or_default();
+    let mut opener = move |name: &str| -> Option<Box<dyn ByteSource>> {
+        let file = File::open(dir.join(name)).ok()?;
+        let size = file.metadata().ok()?.len();
+        Some(Box::new(FileSource { file, size }))
+    };
+    json::identity(&gamemeta_core::system::identify(source, path, &mut opener))
+}
+
 /// The scene JSON of the banner in `source`, `null` when there is none.
 fn scene_line(source: &mut FileSource) -> String {
     match banner3ds_scene::source::read(source) {
@@ -201,7 +212,7 @@ fn export_file(args: &ExportArgs) -> Result<(), String> {
 
 /// The verb a command line starts with (`scene`, `ids`, `info`; `info` is what no verb means) and the paths after it.
 fn command_of(args: &[String]) -> (Option<String>, Vec<String>) {
-    match args.first().filter(|a| matches!(a.as_str(), "scene" | "ids" | "info")) {
+    match args.first().filter(|a| matches!(a.as_str(), "scene" | "ids" | "system" | "info")) {
         Some(verb) => (Some(verb.clone()), args[1..].to_vec()),
         None => (None, args.to_vec()),
     }
@@ -353,10 +364,11 @@ fn main() -> ExitCode {
     }
     let command;
     (command, paths) = command_of(&paths);
-    let (scene, ids) = (command.as_deref() == Some("scene"), command.as_deref() == Some("ids"));
+    let (scene, ids, system) =
+        (command.as_deref() == Some("scene"), command.as_deref() == Some("ids"), command.as_deref() == Some("system"));
     if paths.is_empty() || paths.iter().any(|p| p == "-h" || p == "--help") {
         eprintln!(
-            "usage: gamemeta [info|scene|ids] <file>...   |   gamemeta formats   (one JSON object per file, per line; `info` (the default): titles, ids, regions, version and, for a cartridge ROM, its typed header; `scene`: the 3DS banner scene; `ids`: serials, ids and hashes)\n       {RENDER_USAGE}\n       {WII_BANNER_USAGE}\n       {EXPORT_USAGE}"
+            "usage: gamemeta [info|scene|ids|system] <file>...   |   gamemeta formats   (one JSON object per file, per line; `info` (the default): titles, ids, regions, version and, for a cartridge ROM, its typed header; `scene`: the 3DS banner scene; `ids`: serials, ids and hashes; `system`: which system the file belongs to, by header, folder and extension)\n       {RENDER_USAGE}\n       {WII_BANNER_USAGE}\n       {EXPORT_USAGE}"
         );
         return ExitCode::from(2);
     }
@@ -366,6 +378,7 @@ fn main() -> ExitCode {
         let line = match File::open(path).and_then(|f| f.metadata().map(|m| (f, m.len()))) {
             Ok((file, size)) if scene => scene_line(&mut FileSource { file, size }),
             Ok((file, size)) if ids => ids_line(path, &mut FileSource { file, size }),
+            Ok((file, size)) if system => system_line(path, &mut FileSource { file, size }),
             Ok((file, size)) => {
                 let info = if gamemeta_core::wiiu::is_rpx(path) {
                     read_rpx(path)
@@ -440,6 +453,7 @@ mod tests {
         assert_eq!(command_of(&strings(&["info", "a.gb"])), (Some("info".to_string()), strings(&["a.gb"])));
         assert_eq!(command_of(&strings(&["a.gb"])), (None, strings(&["a.gb"])));
         assert_eq!(command_of(&strings(&["ids", "a.gb"])).0.as_deref(), Some("ids"));
+        assert_eq!(command_of(&strings(&["system", "a.gb"])), (Some("system".to_string()), strings(&["a.gb"])));
     }
 
     fn strings(a: &[&str]) -> Vec<String> {
