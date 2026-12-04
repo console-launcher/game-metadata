@@ -3,8 +3,8 @@
 The library ships Android artifacts. Nothing in the core is Android-specific, so another host (a Linux handheld, a
 desktop frontend, iOS) needs only what is below. No other host is built or tested here; `scripts/release` only
 compile-checks `gamemeta-core` and `gamemeta-ffi` for `aarch64-unknown-linux-gnu` to keep that door open, and
-`scripts/check` builds core, scene and ffi for `wasm32-unknown-unknown` and compile-checks them for `aarch64-apple-ios` and
-`aarch64-apple-darwin`.
+`scripts/check` builds core, scene, both renderers and ffi for `wasm32-unknown-unknown` and compile-checks them for
+`aarch64-apple-ios`, `aarch64-apple-darwin`, `x86_64-pc-windows-msvc` and two Android targets.
 
 ## What a host supplies
 

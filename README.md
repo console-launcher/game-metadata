@@ -36,14 +36,15 @@ Details, field lists and the decisions behind them: [docs/design.md](docs/design
 - `banner3ds-soft`: a CPU renderer. Pure Rust, `no_std`, any size, same pixels everywhere.
 - `banner3ds-gles`: an OpenGL ES 3.0 / WebGL 2 renderer over a table of GL function pointers you fill with your loader;
   no GL library is linked.
+- `banner3ds-export`: animated GIF and WebP of a banner (and the MP4 muxer the website uses); `std`, not in the C library or the Android binding.
 
 | Crate / dir | What |
 |---|---|
 | `crates/gamemeta-core` | The readers: pure Rust, caller-supplied bytes in, plain structs out. |
-| `crates/banner3ds-scene`, `-soft`, `-gles` | The banner parser and its two renderers. |
+| `crates/banner3ds-scene`, `-soft`, `-gles`, `-export` | The banner parser, its two renderers and the animated exports. |
 | `crates/gamemeta-ffi` | The C ABI (`include/gamemeta.h`), built as `libgamemeta.{so,a}`. |
 | `crates/gamemeta-jni` | The JNI library behind the Kotlin API (`libgamemeta_jni.so`). |
-| `crates/gamemeta-cli` | `gamemeta <file>...`: dump what the readers find, as JSON; `gamemeta render` writes a banner PNG. |
+| `crates/gamemeta-cli` | `gamemeta <file>...`: dump what the readers find, as JSON; `ids`, `system`, `scene`, `find` and `formats` verbs; `render`, `banner3ds` and `wii-banner` write banner frames and animations. |
 | `crates/gamemeta-wasm` | The wasm-bindgen binding behind the website: reads a picked `File` in place, hashes in chunks, draws banners (CPU or WebGL 2). |
 | `crates/gamemeta-json` | `GameInfo` and `Ids` as JSON (the CLI's output, the website's input). |
 | `site/` | The static website: a demo and a page that reads your own files in the browser. |
@@ -56,7 +57,7 @@ Details, field lists and the decisions behind them: [docs/design.md](docs/design
 ```sh
 cargo build --release                 # all crates; libgamemeta.so/.a, libgamemeta_jni.so, the gamemeta CLI
 cargo test --workspace
-scripts/check                         # fmt, clippy -D warnings, tests, no_std + portability builds, header drift, C smoke, Kotlin test
+scripts/check                         # fmt, clippy -D warnings, tests, no_std + portability builds, header drift, C smoke, README snippets, Kotlin test, JitPack path, website tests
 scripts/release                       # dist/game-metadata-<v>/: AAR, host jar, header, LICENSE, NOTICE.md, SHA256SUMS
 scripts/publish <v>                   # dry run of a GitHub release: all assets and every step (docs/releasing.md)
 ```

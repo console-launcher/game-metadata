@@ -4,7 +4,7 @@
 ported from and is checked against: its outputs are committed as goldens in `fixtures/`, and its tests were ported one per
 test onto synthetic fixtures. Its code is not in this repository.
 
-Status (2026-11-17), version 0.7.1:
+Status: version 0.11.0 (the per-version list is `CHANGELOG.md`; written out below is what each reader family covers).
 
 - 3DS (NCSD, NCCH, CIA) end to end: core, C ABI, JNI + Kotlin, release artifacts.
 - DS and DSi ROMs (`.nds`, `.dsi`, `.srl`, `.ids`, and the first ROM in a `.zip`): titles, DSi animated icon,
@@ -36,10 +36,14 @@ Status (2026-11-17), version 0.7.1:
   banners and an emulator's Wii Menu (2026-11-17): `mat1` flags, plain `banner.brlan`, black/white TEV colours and intensity alpha
   corrected; TEV stages still not drawn. See `docs/wii-references.md`.
 
+- 0.8.0 to 0.11.0, on the readers above: WIA images (bzip2, LZMA, LZMA2 groups); PSP games, PS3 and Vita titles and Vita `.vpk` (`sony`);
+  Xbox title names; `system` (which system a game file belongs to), `group` and `dedupe` (which files make one game, which entries are the
+  same game) and `find` (which folders of a disk hold games), each with its C ABI, JNI + Kotlin and CLI verb (see their API sections below).
+
 ## Goals and rules
 
 - Read what a game file says about itself (titles, publisher, icons, ids, regions, ratings, art) on any host, and
-  later render 3DS HOME banners into a caller-owned GL context.
+  render 3DS HOME banners into a caller-owned GL context or on the CPU.
 - **The caller does all I/O.** Android games sit behind content URIs, so the library never opens paths: it takes a
   byte source (callback, descriptor, or memory). The same rule makes it portable (PORTING.md).
 - No application names in the library; the Kotlin package is `gamemeta`.
@@ -57,16 +61,20 @@ gamemeta-core       no_std + alloc. ByteSource in, GameInfo out. Readers: threed
                     text, image. `carts`: header readers for the cartridge consoles (gb, gba, n64, snes, nes, md, sms) and the
                     `.zip` wrapper, on one `Family` / `CartHeader` / `Field` model. `wii::banner`: a Wii channel banner (archive,
                     BRLYT layout, BRLAN animation, CPU renderer) on the wii reader's U8, IMD5, LZ77 and TPL code.
+                    `sony` (PSP, PS3 and Vita titles), and the readers that take names and listings instead of file bytes:
+                    `system` (which system a file belongs to), `group` / `dedupe` (one entry per game), `find` (which folders of
+                    a disk hold games, from listings the caller supplies).
 gamemeta-ffi        C ABI, lib name `gamemeta` (cdylib + staticlib + rlib). cbindgen header include/gamemeta.h.
 gamemeta-jni        cdylib `gamemeta_jni`: JNI entry points for bindings/kotlin, plus (through the ffi rlib) the C ABI.
 gamemeta-cli        `gamemeta [info] <file>...` -> JSON lines (a Wii U `.rpx` is read through the folders beside its `code/`);
                     `gamemeta scene <file>...` -> the banner scene as JSON, one line per file (`null` when there is none);
                     `gamemeta ids <file>...` -> the ids as JSON, one line per file, with the RA MD5 (siblings read from the file's folder);
                     `gamemeta system <file>...` -> the system of each file (`system`, `reason`, `confidence`, `candidates`) as JSON;
+                    `gamemeta find [--depth N] <folder>...` -> the library roots under each folder, one JSON line each; `gamemeta formats` -> what is supported;
                     `gamemeta render <file> [--t <s>] [--size WxH] -o out.png` -> one CPU-rendered frame (default 0 s, 400x240).
                     `gamemeta banner3ds <file> --gif|--webp [--scale 1|2|3] -o out` -> the banner's animation (the intro once, one loop) as a GIF or
                     animated WebP, drawn by the CPU renderer (MP4 is the website's: it needs the browser's video encoder).
-                    `gamemeta wii-banner <rvz|opening.bnr|banner.bin> [--frame N]... [--poster] [--scale S] [-o out.png] [--bin out.bin]`
+                    `gamemeta wii-banner <rvz|opening.bnr|banner.bin> [--frame N]... [--poster] [--scale S] [-o out.png] [--bin out.bin] [--icon]`
                     -> a Wii channel banner's frames as PNG and one JSON line (frames, size, skipped panes, missing textures).
 gamemeta-json       `GameInfo` / `Ids` as JSON (std, no dependencies); the CLI and the wasm binding print the same objects.
 gamemeta-wasm       wasm-bindgen binding for a Web Worker (`crates/gamemeta-wasm`, built by `scripts/site-build`): `inspect` (metadata,
@@ -261,7 +269,7 @@ pub enum DiscIdResult { Ok { id, region: DiscRegion, system: DiscSystem }, Refus
 
 ```c
 uint32_t    gm_abi_version(void);                 /* == GM_ABI_VERSION (1) */
-const char *gm_version(void);                     /* "0.2.0" */
+const char *gm_version(void);                     /* the library version, e.g. "0.11.0" */
 GmStatus gm_read_bytes(const uint8_t *data, size_t len, const char *file_name, GmInfo **out);
 GmStatus gm_read_callback(uint64_t size, int32_t (*read)(void*, uint64_t, uint8_t*, size_t), void *user_data,
                           const char *file_name, GmInfo **out);
@@ -665,7 +673,7 @@ allocating; `ra_md5` is never filled by `read` (the caller streams the file).
 
 ## Dependencies
 
-Runtime crates added in 0.2.0, 0.4.0 and 0.5.0, all pure Rust and `no_std`-capable. Allowed licenses: MIT, Apache-2.0, BSD, zlib,
+Runtime crates added in 0.2.0, 0.4.0, 0.5.0 and 0.8.0, all pure Rust and `no_std`-capable. Allowed licenses: MIT, Apache-2.0, BSD, zlib,
 Unlicense; nothing GPL, LGPL or MPL. (`jni` 0.21 and its tree were already in 0.1.0.)
 
 | Crate | License | Used for | arm64 `.so` size |
@@ -673,6 +681,7 @@ Unlicense; nothing GPL, LGPL or MPL. (`jni` 0.21 and its tree were already in 0.
 | `miniz_oxide` 0.9 (+ `adler2`: 0BSD OR MIT OR Apache-2.0) | MIT OR Zlib OR Apache-2.0 | raw deflate in a `.zip` (DS ROM), zlib in GCZ | about 19 KB |
 | `ruzstd` 0.9 (+ `twox-hash` 2: MIT) | MIT | zstd in RVZ groups and ZArchive blocks, into bounded buffers | about 24 KB |
 | `encoding_rs` 0.8, `default-features = false`, `alloc` | (Apache-2.0 OR MIT) AND BSD-3-Clause | Shift_JIS for Japanese GameCube banners | about 140 KB |
+| `lzma-rust2` 0.25, `default-features = false` | Apache-2.0 | raw LZMA and LZMA2 groups of a WIA or RVZ (0.8.0; bzip2 is a decoder in `gamemeta-core`, no crate) | not measured |
 | `md5` 0.8.1, `default-features = false` (no_std) | Apache-2.0 OR MIT | the streaming RetroAchievements hash (`RaHasher`) | a few KB (not isolable in a stripped LTO build) |
 | `libm` 0.2.16 | MIT | no_std `sin`/`cos`/`pow`/`sqrt`/`atan2` for `scene::draw`, both renderers and (since 0.6.0, in core) `wii::banner` | a few KB of the 0.5.0 growth |
 
@@ -693,10 +702,11 @@ Build-only crates (`proc-macro2`, `syn`, `quote`, `unicode-ident`) are not linke
 - `game-metadata-host-<v>.jar`: the same classes + `gamemeta/native/{linux-x86_64,macos-aarch64,windows-x86_64}/`
   libraries (macOS via cargo-zigbuild, Windows via cargo-xwin; both optional, skipped with a note when the tool is
   missing). Verified loading on Linux, macOS arm64 and Windows x64.
-- `gamemeta.h`, `SHA256SUMS`. Zips have fixed timestamps (reproducible given the same toolchain).
+- `gamemeta.h`, `LICENSE`, `NOTICE.md`, `SHA256SUMS`. Zips have fixed timestamps (reproducible given the same toolchain).
 
 Consumers commit the pinned artifacts, so their build hosts need no Rust. The release script also runs the open-door
-check: `cargo check` of core + ffi for `aarch64-unknown-linux-gnu` (no Linux artifact).
+check: `cargo check` of core + ffi for `aarch64-unknown-linux-gnu` (no Linux artifact). `scripts/publish` adds the POM, the CLI tarball and the wasm package to
+the release (`docs/releasing.md`).
 
 ## Testing
 
@@ -729,9 +739,10 @@ check: `cargo check` of core + ffi for `aarch64-unknown-linux-gnu` (no Linux art
   `banner3ds_render` (byte 0-1 size 1-64 px, byte 2 the frame, the rest a CBMD or CGFX; no panic, the frame does not depend on
   the buffer's old contents, a short buffer is refused): 1 691 544 runs in 301 s, clean. The original renderers' other
   feature tests (border wrap, bump, sphere map, ...) render the scenes the case goldens cover, so they are covered there, not
-  ported one per test; the original implementation's local-files test (a folder of real files, never committed) is not ported; an optional local check against a folder of your own files, never committed, is the equivalent. Workspace: 326 Rust tests, 17 Kotlin.
-- Gate: `scripts/check` (no CI): fmt, clippy `-D warnings`, tests, `thumbv7em-none-eabihf` (core, scene, soft, gles: no_std), portability
-  (below), header drift, the C example, the Kotlin test.
+  ported one per test; the original implementation's local-files test (a folder of real files, never committed) is not ported; an optional local check against a folder of your own files, never committed, is the equivalent. Workspace at 0.11.0 (`cargo test --workspace`): 683 Rust tests, 30 Kotlin.
+- Gate: `scripts/check` (no CI): the licence headers, the notices and publish script tests, fmt, clippy `-D warnings`, tests, `thumbv7em-none-eabihf`
+  (core, scene, soft, gles: no_std), portability (below), header drift, the C example and the README's C snippet, the README snippets
+  check, the Kotlin test, the JitPack path and the website tests (`--rust` skips the last three).
 
 ### Portability gates
 

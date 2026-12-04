@@ -3,6 +3,11 @@
 Notable changes per release. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/). `scripts/publish` uses the section of the version it releases as the release notes.
 
+## [Unreleased]
+
+- `find` is written without a let chain, so `gamemeta-core` builds on `rust-version` 1.87 again (0.11.0 needed Rust 1.88).
+- Docs brought up to date with the code (design status and crate list, the gate's steps, the portability checks, the crates.io order).
+
 ## [0.11.0]
 
 - `find`: the folders that hold games on a disk, from directory listings the caller supplies (`find::find`, or `find::Walk` to list many

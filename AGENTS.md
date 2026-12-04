@@ -6,7 +6,7 @@ from the comparison. Rules for contributors are in `CONTRIBUTING.md`; the design
 ## Gates
 
 ```sh
-scripts/check                  # the gate (no CI): fmt, clippy -D warnings, tests, no_std, portability, header drift, C, Kotlin
+scripts/check                  # the gate (no CI): fmt, clippy -D warnings, tests, no_std, portability, header drift, C, README snippets, Kotlin, JitPack path, site (--rust: Rust only)
 scripts/license-headers --fix  # MPL notice on every source file (check fails without it)
 scripts/site-test              # builds the site (scripts/site-build) and runs its browser tests; never run site-deploy
 scripts/release                # AAR, host jar and C header into dist/

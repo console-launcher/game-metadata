@@ -77,7 +77,7 @@ image (with a real `mvn`; the local test uses a stub that writes the same `~/.m2
 
 `publish = false` is set once in `[workspace.package]`. To publish: set `publish = true` on the crates that ship, make every
 `path` dependency carry a `version`, and give each crate a `description`, `repository` and `readme`. Publish bottom-up, waiting for
-the index between crates: `gamemeta-core`, `banner3ds-scene`, `banner3ds-soft`, `banner3ds-gles`, `gamemeta-json`, `gamemeta-ffi`,
+the index between crates: `gamemeta-core`, `banner3ds-scene`, `banner3ds-soft`, `banner3ds-gles`, `banner3ds-export`, `gamemeta-json`, `gamemeta-ffi`,
 then `gamemeta-cli`. `gamemeta-fixtures`, `gamemeta-jni` and `gamemeta-wasm` stay unpublished. Use an API token kept in a file and
 passed as `cargo publish --token "$(cat <path>)"` (or `CARGO_REGISTRY_TOKEN`); run `cargo publish --dry-run` first, and publish
 inside the window rule too.

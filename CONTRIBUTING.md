@@ -1,7 +1,7 @@
 # Contributing
 
 - `scripts/check` must pass (fmt, clippy `-D warnings`, tests, `no_std` and portability builds, header drift, C smoke,
-  Kotlin test, MPL notice on every source file: `scripts/license-headers --fix` adds it).
+  Kotlin test, JitPack path, website tests, MPL notice on every source file: `scripts/license-headers --fix` adds it).
 - Tests first: a bug fix or reader change comes with a test that failed before it.
 - Synthetic fixtures only, built in code (`crates/gamemeta-fixtures`). No game data, no keys, no key-derived values, no
   decryption code, ever.
