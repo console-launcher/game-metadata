@@ -336,11 +336,12 @@ impl Walk {
         let Some(job) = self.outstanding.remove(dir) else { return };
         let Some(listing) = listing else { return };
         let files: Vec<&str> = listing.files.iter().map(String::as_str).filter(|n| plain_name(n)).collect();
-        if !job.volume
-            && let Some(system) = self.evaluate(dir, job.context, &files)
-        {
-            let id = system.map(|i| self.rules.systems[i].id.clone());
-            self.game_folders.insert(dir.to_string(), id);
+        // (nested, not a let chain: the library builds on `rust-version` 1.87)
+        if !job.volume {
+            if let Some(system) = self.evaluate(dir, job.context, &files) {
+                let id = system.map(|i| self.rules.systems[i].id.clone());
+                self.game_folders.insert(dir.to_string(), id);
+            }
         }
         if job.depth >= self.max_depth {
             return;
