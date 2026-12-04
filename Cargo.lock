@@ -10,7 +10,7 @@ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
 name = "banner3ds-export"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "banner3ds-scene",
  "banner3ds-soft",
@@ -23,7 +23,7 @@ dependencies = [
 
 [[package]]
 name = "banner3ds-gles"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "banner3ds-scene",
  "banner3ds-soft",
@@ -33,7 +33,7 @@ dependencies = [
 
 [[package]]
 name = "banner3ds-scene"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "gamemeta-core",
  "gamemeta-fixtures",
@@ -42,7 +42,7 @@ dependencies = [
 
 [[package]]
 name = "banner3ds-soft"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "banner3ds-scene",
  "gamemeta-core",
@@ -183,7 +183,7 @@ dependencies = [
 
 [[package]]
 name = "gamemeta-cli"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "banner3ds-export",
  "banner3ds-scene",
@@ -195,7 +195,7 @@ dependencies = [
 
 [[package]]
 name = "gamemeta-core"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "encoding_rs",
  "gamemeta-fixtures",
@@ -208,7 +208,7 @@ dependencies = [
 
 [[package]]
 name = "gamemeta-ffi"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "banner3ds-gles",
  "banner3ds-scene",
@@ -219,7 +219,7 @@ dependencies = [
 
 [[package]]
 name = "gamemeta-fixtures"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "banner3ds-scene",
  "banner3ds-soft",
@@ -235,7 +235,7 @@ dependencies = [
 
 [[package]]
 name = "gamemeta-jni"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "banner3ds-soft",
  "gamemeta-core",
@@ -247,7 +247,7 @@ dependencies = [
 
 [[package]]
 name = "gamemeta-json"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "gamemeta-core",
  "gamemeta-fixtures",
@@ -255,7 +255,7 @@ dependencies = [
 
 [[package]]
 name = "gamemeta-wasm"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "banner3ds-export",
  "banner3ds-gles",

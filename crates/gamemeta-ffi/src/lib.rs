@@ -21,6 +21,7 @@
 #![allow(clippy::missing_safety_doc)] // the safety contract of every entry point is in its doc comment
 
 pub mod fd;
+pub mod find;
 pub mod ids;
 pub mod render;
 pub mod scene;
@@ -30,6 +31,7 @@ pub mod wii_banner;
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
+pub use find::*;
 pub use ids::*;
 pub use render::*;
 pub use scene::*;

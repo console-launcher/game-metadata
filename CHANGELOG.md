@@ -3,6 +3,21 @@
 Notable changes per release. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/). `scripts/publish` uses the section of the version it releases as the release notes.
 
+## [0.11.0]
+
+- `find`: the folders that hold games on a disk, from directory listings the caller supplies (`find::find`, or `find::Walk` to list many
+  folders at once). A folder is a game folder when it holds a file only one system uses (`.gba`, `.nds`), or files with shared extensions
+  (`.zip`, `.iso`, `.bin`) while it or a folder above it is named for a system that holds them (`PS2/Game One/one.iso`). Emulator data
+  never counts: hidden folders, Android's per-app and media folders, and folders named like emulator data (`bios`, `saves`, `states`,
+  `shaders`, `cores`) are not entered, a folder that is mostly saves, states or shaders is not a game folder, and numbered content pieces
+  of an extracted dump (`00000000.app`) are not games, except the one game piece of an installed title's `content` folder. A parent holding
+  two or more game folders is one library root, otherwise the game folder itself; a volume is never a root. Each folder says which system it
+  holds when the evidence agrees. Extensions that thousands of apps use for other things (`.dat`, `.pak`, `.jar`, `.hex`) need a folder named
+  for a system. Callers add systems, extensions and folder names with `Hint`s, and cap depth (6) and folder count (100000).
+- C API `gm_find_new`, `gm_find_requests`, `gm_find_feed`, `gm_find_done`, `gm_find_finish`, `gm_find_root_*`, `gm_find_folder_*` and
+  `gm_find_free`; Kotlin `GameFinder.find` (lists folders in parallel, `FoundRoot`, `FoundFolder`, `SystemHint`); `gamemeta find <folder>...`
+  and `gamemeta_json::find_root`.
+
 ## [0.10.0]
 
 - `group`: which files of a folder make one game and which one a player opens (`group::group`). A `.cue` or `.gdi` with its tracks, a CloneCD

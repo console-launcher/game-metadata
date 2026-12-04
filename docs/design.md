@@ -203,6 +203,42 @@ Ids first: a shared id is one game; both sides having ids and sharing none is tw
 both are known (a header region beats the name's; a missing one fits any). An entry joins the first cluster it is the same game as every
 member of, so a region-free playlist cannot make a USA and a Europe entry one game. The caller compares entries of one system only.
 
+### Find API (`gamemeta_core::find`)
+
+Which folders of a disk hold games, as library roots. No I/O: the caller lists folders and the core decides, so the same rules run on a
+phone's storage layer, a desktop's file system and a test's made-up tree.
+
+```rust
+pub struct Listing { dirs: Vec<String>, files: Vec<String> }                    // names, not paths
+pub struct Hint { system: String, extensions: Vec<String>, folders: Vec<String> }
+pub struct Options { max_depth: usize /* 6 */, max_dirs: usize /* 100000 */, hints: Vec<Hint> }
+pub struct Folder { path: String, system: Option<String> }
+pub struct Root { path: String, folders: Vec<Folder>, systems: Vec<String> }
+pub fn find(volumes: &[&str], options: &Options, lister: &mut dyn FnMut(&str) -> Option<Listing>) -> Vec<Root>;
+// the same walk as a state machine, for a host that lists many folders at once
+impl Walk { fn new(volumes, options); fn take_requests(&mut self) -> Vec<String>; fn feed(&mut self, dir: &str, l: Option<Listing>);
+            fn done(&self) -> bool; fn finish(self) -> Vec<Root>; }
+```
+
+1. **Walk.** Every folder under a volume down to depth 6, each asked for once and listed as soon as its parent was. Never entered: names
+   starting with `.`, Android's per-app and media folders (`Android`, `DCIM`, `Music`, ...), `lost+found` and the recycle bin, folders named
+   like emulator data (`bios`, `system`, `saves`, `states`, `cores`, `config`, ...), and any name containing `shader`. A listing that is `None`
+   (unreadable) ends that branch only.
+2. **Game folder** (never the volume itself). The files' extensions are classed from the `system` table plus the hints: *unique* (one system
+   lists it, and it is not one of the extensions too common outside games: `dat lst p hex wasm pak jar jad swf pdb prc st 20 40 60 a0 b0 lha`),
+   *shared* (several systems, an archive or playlist, or one of those common ones), else not evidence. Pictures, audio, video, packages
+   and documents are never evidence. A folder counts when it has a unique file, or a shared file that the nearest folder named for a system
+   (itself or above, by `system`'s name rules) holds. Not when it has no such file, or when saves, states, shaders and configs outnumber its
+   ROMs more than two to one. Numbered `00000000.app` pieces of an extracted dump are not files of the folder, except the first piece
+   of `title/00040000/<8 hex>/content`. The folder's system is the one its unique files name, else the named folder's, else none.
+3. **Roots.** A parent holding two or more game folders directly (and not a volume) is a root; so is every game folder. A root inside another is
+   covered by it. A root's folders are itself or its direct children that hold games, so content nested deeper (a per-game folder tree)
+   belongs to the child.
+
+Decisions: the folder names come from the `system` table (case and punctuation ignored), not a similarity score, so the answer does not
+vary with a platform list; the extra rule for shared extensions (a named folder that *holds* the extension) is `system`'s own. Counts and
+depth caps bound a volume of links or endless folders; which folders a count cap drops depends on the order listings arrive in.
+
 ### Ids API (`gamemeta_core::ids`)
 
 ```rust
@@ -262,6 +298,13 @@ const char *gm_identity_reason(const GmIdentity *id);      /* header, folder, ex
 const char *gm_identity_candidates(const GmIdentity *id);  /* comma-separated system ids when ambiguous, else "" */
 uint32_t    gm_identity_confidence(const GmIdentity *id);  /* 0 none, 1 extension, 2 folder, 3 header */
 void        gm_identity_free(GmIdentity *id);
+/* added in 0.11.0 (ABI stays 1): the folder search. GmFind is opaque, freed with gm_find_free. The caller lists the folders. */
+GmFind     *gm_find_new(const char *volumes, const char *hints, uint32_t max_depth, uint32_t max_dirs);   /* volumes: one path per line; hints: one system per line, tab-separated: key, extensions (spaces), folder names; 0: defaults */
+const char *gm_find_requests(GmFind *f);                    /* the folders to list now, one path per line; "" when none wait */
+GmStatus    gm_find_feed(GmFind *f, const char *dir, const char *listing);   /* names one per line, a sub-folder's ends in '/'; NULL: unreadable */
+int         gm_find_done(const GmFind *f);                  /* 1 when every request was answered */
+size_t      gm_find_finish(GmFind *f);                      /* the number of roots; then gm_find_root_path/_systems, gm_find_folder_count/_path/_system */
+void        gm_find_free(GmFind *f);
 /* added in 0.4.0 (ABI stays 1): ids, the RA hasher, disc ids. GmIds is opaque, freed with gm_ids_free */
 typedef struct { uint64_t size; GmReadFn read; void *user_data; void (*close)(void *user_data); } GmOpened;   /* one file beside the game file */
 typedef int32_t (*GmOpenFn)(void *user, const char *path, GmOpened *out);   /* path relative to the game file's folder; 0 ok, 1 none, else error */
@@ -727,6 +770,9 @@ and ids, a folder is a Wii U title, a 3 GiB file is read in place and a 200 MiB 
   (`wii::banner`), not a crate: one U8 / IMD5 / LZ77 / TPL implementation. It is a faithful port of the original implementation with its format
   guesses kept in one place; the real banners then contradicted the `mat1` flag guess (see Wii banner API), corrected in that one
   place in 0.7.1. The art pipeline's banner slot waits for the TEV stages.
+- The C ABI stays at version 1 in 0.11.0: the folder search entry points are additions. The search crosses the boundary as a handle the
+  caller drives (ask, list, feed) rather than as a lister callback, so a host lists folders on its own threads and the JNI side needs no
+  upcall; paths and names are newline-separated text. Kotlin's `GameFinder` does the parallel listing with a thread pool.
 - Format facts (GBATEK, wiibrew, Dolphin's `WiaAndRvz.md`, the ZArchive description) are in `NOTICE.md`; no code
   from them.
 

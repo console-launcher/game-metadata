@@ -192,9 +192,52 @@ pub fn identity(identity: &Identity) -> String {
     o
 }
 
+/// A found library root as one line of JSON: `path`, `systems` and `folders` (each with its `path` and `system`, or `null`).
+pub fn find_root(root: &gamemeta_core::find::Root) -> String {
+    let mut o = String::from("{\"path\":");
+    string(&mut o, &root.path);
+    o.push_str(",\"systems\":[");
+    for (n, system) in root.systems.iter().enumerate() {
+        if n > 0 {
+            o.push(',');
+        }
+        string(&mut o, system);
+    }
+    o.push_str("],\"folders\":[");
+    for (n, folder) in root.folders.iter().enumerate() {
+        if n > 0 {
+            o.push(',');
+        }
+        o.push_str("{\"path\":");
+        string(&mut o, &folder.path);
+        o.push_str(",\"system\":");
+        opt_string(&mut o, folder.system.as_deref());
+        o.push('}');
+    }
+    o.push_str("]}");
+    o
+}
+
 #[cfg(test)]
 mod tests {
     use gamemeta_core::SliceSource;
+
+    #[test]
+    fn a_found_root_as_json() {
+        use gamemeta_core::find::{Folder, Root};
+        let root = Root {
+            path: "/sd/Roms".into(),
+            folders: vec![
+                Folder { path: "/sd/Roms/GBA".into(), system: Some("gba".into()) },
+                Folder { path: "/sd/Roms/\"Odd\"".into(), system: None },
+            ],
+            systems: vec!["gba".into()],
+        };
+        assert_eq!(
+            super::find_root(&root),
+            r#"{"path":"/sd/Roms","systems":["gba"],"folders":[{"path":"/sd/Roms/GBA","system":"gba"},{"path":"/sd/Roms/\"Odd\"","system":null}]}"#
+        );
+    }
 
     #[test]
     fn the_sample_as_json() {

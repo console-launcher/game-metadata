@@ -303,6 +303,20 @@ object GameMeta {
     @JvmStatic private external fun nativeRaFree(handle: Long)
     @JvmStatic private external fun nativeDiscIdBytes(header: ByteArray): LongArray?
     @JvmStatic private external fun nativeDiscIdFd(fd: Int): LongArray?
+    @JvmStatic private external fun nativeFindNew(volumes: String, hints: String?, maxDepth: Int, maxDirs: Int): Long
+    @JvmStatic private external fun nativeFindRequests(handle: Long): String?
+    @JvmStatic private external fun nativeFindFeed(handle: Long, dir: String, listing: String?)
+    @JvmStatic private external fun nativeFindDone(handle: Long): Boolean
+    @JvmStatic private external fun nativeFindFinish(handle: Long): Array<String?>?
+    @JvmStatic private external fun nativeFindFree(handle: Long)
+
+    // The folder search's native calls, for GameFinder (same package) only.
+    internal fun findNew(volumes: String, hints: String?, maxDepth: Int, maxDirs: Int): Long = nativeFindNew(volumes, hints, maxDepth, maxDirs)
+    internal fun findRequests(handle: Long): String? = nativeFindRequests(handle)
+    internal fun findFeed(handle: Long, dir: String, listing: String?) = nativeFindFeed(handle, dir, listing)
+    internal fun findDone(handle: Long): Boolean = nativeFindDone(handle)
+    internal fun findFinish(handle: Long): Array<String?>? = nativeFindFinish(handle)
+    internal fun findFree(handle: Long) = nativeFindFree(handle)
 }
 
 /**

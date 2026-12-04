@@ -20,6 +20,9 @@
 //! missing); `-o` writes the frames asked for (60 to the second, 0 and scale 1 by default; `--poster` is the settled banner) as
 //! RGBA PNGs, `--bin` the archive's own bytes. With several frames `-o a.png` writes `a-<frame>.png` and `a-poster.png`.
 //!
+//! `gamemeta find [--depth N] <folder>...`: the library roots under each folder (a mounted volume's root, or any folder), one JSON line
+//! per root: its path, its systems and its game folders. Read-only; folders that cannot be read are skipped.
+//!
 //! `gamemeta render <file> [--t <seconds>] [--size <W>x<H>] -o <out.png>`: one frame of that banner (time 0 and 400 x 240,
 //! HOME's top screen, by default) drawn by the CPU renderer through HOME's view over transparent black, as an RGBA PNG.
 
@@ -319,6 +322,39 @@ fn wii_banner_file(args: &WiiBannerArgs) -> Result<(), String> {
     Ok(())
 }
 
+/// What `gamemeta find` does.
+const FIND_USAGE: &str = "usage: gamemeta find [--depth N] <folder>...";
+
+/// The roots under the folders in `args`, one JSON line each.
+fn find_roots(args: &[String]) -> Result<Vec<String>, String> {
+    let mut options = gamemeta_core::find::Options::default();
+    let mut volumes: Vec<&str> = Vec::new();
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--depth" => {
+                options.max_depth =
+                    it.next().and_then(|v| v.parse().ok()).filter(|d| *d > 0).ok_or_else(|| FIND_USAGE.to_string())?
+            }
+            flag if flag.starts_with('-') => return Err(FIND_USAGE.to_string()),
+            folder => volumes.push(folder),
+        }
+    }
+    if volumes.is_empty() {
+        return Err(FIND_USAGE.to_string());
+    }
+    let mut lister = |dir: &str| -> Option<gamemeta_core::find::Listing> {
+        let mut listing = gamemeta_core::find::Listing::default();
+        for entry in std::fs::read_dir(dir).ok()?.flatten() {
+            let Ok(name) = entry.file_name().into_string() else { continue };
+            // `is_dir` follows links, as a phone's lister does; the depth cap ends a loop.
+            if entry.path().is_dir() { listing.dirs.push(name) } else { listing.files.push(name) }
+        }
+        Some(listing)
+    };
+    Ok(gamemeta_core::find::find(&volumes, &options, &mut lister).iter().map(json::find_root).collect())
+}
+
 /// The supported formats, a line each: `Platform — .ext .ext`.
 fn formats_text() -> String {
     gamemeta_core::supported_formats()
@@ -334,6 +370,21 @@ fn main() -> ExitCode {
     if paths.first().is_some_and(|p| p == "formats") {
         print!("{}", formats_text());
         return ExitCode::SUCCESS;
+    }
+    if paths.first().is_some_and(|p| p == "find") {
+        return match find_roots(&paths[1..]) {
+            Ok(lines) => {
+                let mut out = std::io::stdout().lock();
+                for line in lines {
+                    let _ = writeln!(out, "{line}");
+                }
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprintln!("gamemeta: {e}");
+                ExitCode::from(2)
+            }
+        };
     }
     if paths.first().is_some_and(|p| p == "wii-banner") {
         return match wii_banner_args(&paths[1..]).and_then(|a| wii_banner_file(&a)) {
@@ -368,7 +419,7 @@ fn main() -> ExitCode {
         (command.as_deref() == Some("scene"), command.as_deref() == Some("ids"), command.as_deref() == Some("system"));
     if paths.is_empty() || paths.iter().any(|p| p == "-h" || p == "--help") {
         eprintln!(
-            "usage: gamemeta [info|scene|ids|system] <file>...   |   gamemeta formats   (one JSON object per file, per line; `info` (the default): titles, ids, regions, version and, for a cartridge ROM, its typed header; `scene`: the 3DS banner scene; `ids`: serials, ids and hashes; `system`: which system the file belongs to, by header, folder and extension)\n       {RENDER_USAGE}\n       {WII_BANNER_USAGE}\n       {EXPORT_USAGE}"
+            "usage: gamemeta [info|scene|ids|system] <file>...   |   gamemeta formats   (one JSON object per file, per line; `info` (the default): titles, ids, regions, version and, for a cartridge ROM, its typed header; `scene`: the 3DS banner scene; `ids`: serials, ids and hashes; `system`: which system the file belongs to, by header, folder and extension)\n       {FIND_USAGE}\n       {RENDER_USAGE}\n       {WII_BANNER_USAGE}\n       {EXPORT_USAGE}"
         );
         return ExitCode::from(2);
     }
@@ -401,6 +452,26 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn find_prints_a_json_line_per_root_and_refuses_bad_arguments() {
+        let dir = std::env::temp_dir().join(format!("gamemeta-find-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for file in ["Roms/GBA/a.gba", "Roms/NDS/b.nds", "Roms/Notes/readme.txt", "Android/data/x.gba"] {
+            let path = dir.join(file);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, b"x").unwrap();
+        }
+        let lines = find_roots(&[dir.to_string_lossy().into_owned()]).unwrap();
+        let shown = dir.join("Roms").to_string_lossy().into_owned();
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert!(lines[0].starts_with(&format!("{{\"path\":\"{shown}\",\"systems\":[\"gba\",\"nds\"]")), "{lines:?}");
+        assert!(find_roots(&[]).is_err());
+        assert!(find_roots(&["--depth".to_string()]).is_err());
+        assert!(find_roots(&["--nope".to_string(), "x".to_string()]).is_err());
+        assert!(find_roots(&[dir.join("missing").to_string_lossy().into_owned()]).unwrap().is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn formats_lists_a_line_per_platform_with_dotted_extensions() {

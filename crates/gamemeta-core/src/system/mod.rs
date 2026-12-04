@@ -123,6 +123,45 @@ pub fn identify<S: ByteSource + ?Sized>(source: &mut S, path: &str, opener: &mut
     }
 }
 
+/// What a folder search needs of one row of the system table.
+#[derive(Debug)]
+pub(crate) struct RowView {
+    /// The system's id.
+    pub id: &'static str,
+    /// Every name a folder may carry for it: id, name and aliases (raw, not yet normalized).
+    pub folder_names: Vec<&'static str>,
+    /// The extensions that point at the system.
+    pub extensions: &'static [&'static str],
+    /// The extra extensions its folder may hold.
+    pub also: &'static [&'static str],
+}
+
+/// The table, one view per system in table order.
+pub(crate) fn rows() -> Vec<RowView> {
+    System::ALL
+        .iter()
+        .map(|s| {
+            let row = s.row();
+            RowView {
+                id: row.id,
+                folder_names: [row.id, row.name].into_iter().chain(row.aliases.iter().copied()).collect(),
+                extensions: row.extensions,
+                also: row.also,
+            }
+        })
+        .collect()
+}
+
+/// Whether `ext` is an archive or a playlist, which any system's folder may hold.
+pub(crate) fn is_container(ext: &str) -> bool {
+    CONTAINERS.contains(&ext)
+}
+
+/// A folder or system name as compared: letters and digits only, lower case.
+pub(crate) fn normalize(name: &str) -> String {
+    name.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+}
+
 /// [`identify`] without a header: the folders and the extension only (a listing of names, before any file is opened).
 pub fn identify_path(path: &str) -> Identity {
     identify(&mut crate::SliceSource::new(&[]), path, &mut NoFiles)

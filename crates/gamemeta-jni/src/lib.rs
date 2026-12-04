@@ -9,6 +9,7 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
+use gamemeta::find::GmFind;
 use gamemeta::ids::{GmIds, read_ids};
 use gamemeta::scene::{GmScene, read_scene};
 use gamemeta::system::{GmIdentity, identify_source};
@@ -19,7 +20,7 @@ use gamemeta_core::wiiu::{self, TitleFiles};
 use gamemeta_core::{ByteSource, GameInfo, Language, ReadError, RgbaImage, SliceSource};
 use jni::JNIEnv;
 use jni::objects::{JByteArray, JClass, JObject, JString, JValue};
-use jni::sys::{jint, jlong, jlongArray, jobjectArray};
+use jni::sys::{jboolean, jint, jlong, jlongArray, jobject, jobjectArray};
 
 /// Strings per handle: 12 languages x (name, short name, publisher), then title id, product code, game id, maker
 /// code, header title.
@@ -1119,6 +1120,126 @@ pub extern "system" fn Java_gamemeta_GameMeta_nativeWiiBannerFree(_env: JNIEnv, 
     if is_pointer(handle) {
         // SAFETY: the Kotlin side frees each handle once, in a finally block.
         guard((), || drop(unsafe { Box::from_raw(handle as *mut GmWiiBanner) }));
+    }
+}
+
+// ---- find
+
+/// A folder search over `volumes` (paths, one per line) with `hints` (null for none; see `gm_find_new`), at most `max_depth`
+/// levels and `max_dirs` folders (0 for the defaults). A pointer handle, 0 when an argument is bad.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_gamemeta_GameMeta_nativeFindNew(
+    mut env: JNIEnv,
+    _class: JClass,
+    volumes: JString,
+    hints: JString,
+    max_depth: jint,
+    max_dirs: jint,
+) -> jlong {
+    guard(0, || {
+        let Some(volumes) = name(&mut env, &volumes) else { return 0 };
+        let hints = if hints.is_null() { String::new() } else { name(&mut env, &hints).unwrap_or_default() };
+        let find = GmFind::new(&volumes, &hints, max_depth.max(0) as u32, max_dirs.max(0) as u32);
+        Box::into_raw(Box::new(find)) as jlong
+    })
+}
+
+/// The folders to list now, one path per line (an empty string when none wait); null for a bad handle.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_gamemeta_GameMeta_nativeFindRequests(
+    env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) -> jobject {
+    guard(std::ptr::null_mut(), || {
+        if handle == 0 {
+            return std::ptr::null_mut();
+        }
+        // SAFETY: the Kotlin side passes live handles only, from one thread at a time.
+        let find = unsafe { &mut *(handle as *mut GmFind) };
+        let requests = find.requests().to_string_lossy().into_owned();
+        env.new_string(requests).map_or(std::ptr::null_mut(), |s| s.into_raw())
+    })
+}
+
+/// Answers the request for `dir` with `listing` (names one per line, sub-folders ending in `/`; null when unreadable).
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_gamemeta_GameMeta_nativeFindFeed(
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+    dir: JString,
+    listing: JString,
+) {
+    guard((), || {
+        if handle == 0 {
+            return;
+        }
+        let Some(dir) = name(&mut env, &dir) else { return };
+        let listing = if listing.is_null() { None } else { name(&mut env, &listing) };
+        // SAFETY: the Kotlin side passes live handles only, from one thread at a time.
+        unsafe { &mut *(handle as *mut GmFind) }.feed(&dir, listing.as_deref());
+    })
+}
+
+/// Whether every folder asked for has been answered.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_gamemeta_GameMeta_nativeFindDone(_env: JNIEnv, _class: JClass, handle: jlong) -> jboolean {
+    guard(1, || {
+        // SAFETY: the Kotlin side passes live handles only.
+        let done = (handle == 0) || unsafe { &*(handle as *const GmFind) }.done();
+        jboolean::from(done)
+    })
+}
+
+/// Ends the search and returns the roots flat: for each root its path, its systems joined by commas, its folder count, then
+/// each folder's path and system (null for none). Null for a bad handle.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_gamemeta_GameMeta_nativeFindFinish(
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) -> jobjectArray {
+    guard(std::ptr::null_mut(), || {
+        if handle == 0 {
+            return std::ptr::null_mut();
+        }
+        // SAFETY: the Kotlin side passes live handles only, from one thread at a time.
+        let find = unsafe { &mut *(handle as *mut GmFind) };
+        find.finish();
+        let mut values: Vec<Option<String>> = Vec::new();
+        for i in 0..find.root_count() {
+            let Some((path, systems, folders)) = find.root(i) else { continue };
+            values.push(Some(path.to_string_lossy().into_owned()));
+            values.push(Some(systems.to_string_lossy().into_owned()));
+            values.push(Some(folders.len().to_string()));
+            for (path, system) in folders {
+                values.push(Some(path.to_string_lossy().into_owned()));
+                values.push(system.as_ref().map(|s| s.to_string_lossy().into_owned()));
+            }
+        }
+        let Ok(array) = env.new_object_array(values.len() as i32, "java/lang/String", JObject::null()) else {
+            return std::ptr::null_mut();
+        };
+        for (i, v) in values.into_iter().enumerate() {
+            if let Some(s) = v {
+                let Ok(js) = env.new_string(s) else { return std::ptr::null_mut() };
+                if env.set_object_array_element(&array, i as i32, &js).is_err() {
+                    return std::ptr::null_mut();
+                }
+                let _ = env.delete_local_ref(js);
+            }
+        }
+        array.into_raw()
+    })
+}
+
+/// Frees a search handle (once).
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_gamemeta_GameMeta_nativeFindFree(_env: JNIEnv, _class: JClass, handle: jlong) {
+    if handle != 0 {
+        // SAFETY: the Kotlin side frees each handle once, in a finally block.
+        guard((), || drop(unsafe { Box::from_raw(handle as *mut GmFind) }));
     }
 }
 

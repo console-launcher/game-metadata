@@ -27,6 +27,7 @@ mod bzip2;
 pub mod carts;
 pub mod dedupe;
 mod deflate;
+pub mod find;
 mod formats;
 pub mod gc;
 pub mod group;

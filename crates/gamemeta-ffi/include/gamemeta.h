@@ -190,6 +190,9 @@ typedef enum {
   GM_FILE_RESULT_ERROR = 2,
 } GmFileResult;
 
+// A folder search: opaque, freed with [`gm_find_free`].
+typedef struct GmFind GmFind;
+
 // A scene's GLES resources in one context: opaque, made by [`gm_gles_create`], deleted by [`gm_gles_destroy`]. It holds its
 // own copy of the scene, so the scene handle may be freed first.
 typedef struct GmGles GmGles;
@@ -396,6 +399,80 @@ int64_t gm_info_boot_asset(const GmInfo *info, uint32_t which);
 bool gm_info_banner(const GmInfo *info,
                     uint64_t *offset,
                     uint64_t *size);
+
+// Starts a search of the mounted volumes in `volumes` (UTF-8 paths, one per line), `hints` (may be null: one system per line,
+// fields separated by tabs: its key, its extensions separated by spaces, then each folder name that stands for it; adds to the
+// built-in systems), at most `max_depth` levels (0 for 6) and `max_dirs` folders (0 for 100000). Nothing is listed until the
+// caller answers [`gm_find_requests`]. Null for a null or non-UTF-8 argument. Free with [`gm_find_free`].
+//
+// Safety: `volumes` and `hints` are NUL-terminated strings (`hints` may be null).
+GmFind *gm_find_new(const char *volumes,
+                    const char *hints,
+                    uint32_t max_depth,
+                    uint32_t max_dirs);
+
+// The folders to list now: paths separated by newlines, each handed out once, owned by the handle and valid until the next
+// call on it. An empty string when none are waiting (the search is over when [`gm_find_done`] is also true). Null for a null
+// handle.
+//
+// Safety: `find` is a live handle or null.
+const char *gm_find_requests(GmFind *find);
+
+// Answers the request for `dir` (exactly the path [`gm_find_requests`] gave) with its `listing`: names separated by newlines,
+// each sub-folder's name ending in `/`; null when the folder could not be read. A path never asked for, or answered already, is
+// ignored. [`GmStatus::ErrArgument`](crate::GmStatus) for a null handle or path.
+//
+// Safety: `find` is a live handle, `dir` and `listing` NUL-terminated strings (`listing` may be null). One thread at a time.
+GmStatus gm_find_feed(GmFind *find,
+                      const char *dir,
+                      const char *listing);
+
+// 1 when every folder asked for has been answered (so no more will be asked once the waiting ones are listed), else 0.
+//
+// Safety: `find` is a live handle or null (answers 1).
+int gm_find_done(const GmFind *find);
+
+// Ends the search and returns how many roots it found (read them with the `gm_find_root_*` and `gm_find_folder_*` accessors).
+// Folders still unanswered are left out. 0 for a null handle. Safe to call again.
+//
+// Safety: `find` is a live handle or null.
+size_t gm_find_finish(GmFind *find);
+
+// The root's path, owned by the handle. Null for a bad handle or index, or before [`gm_find_finish`].
+//
+// Safety: `find` is a live handle or null.
+const char *gm_find_root_path(const GmFind *find,
+                              size_t root);
+
+// The ids of the systems of the root's folders, separated by commas (an empty string when none is known). Null for a bad
+// handle or index.
+//
+// Safety: `find` is a live handle or null.
+const char *gm_find_root_systems(const GmFind *find,
+                                 size_t root);
+
+// How many folders the root has (the root itself or its direct children that hold games). 0 for a bad handle or index.
+//
+// Safety: `find` is a live handle or null.
+size_t gm_find_folder_count(const GmFind *find,
+                            size_t root);
+
+// The path of a root's folder, owned by the handle. Null for a bad handle or index.
+//
+// Safety: `find` is a live handle or null.
+const char *gm_find_folder_path(const GmFind *find, size_t root, size_t folder);
+
+// The id of the system a root's folder holds, or null when the evidence names no one system (or for a bad handle or index).
+//
+// Safety: `find` is a live handle or null.
+const char *gm_find_folder_system(const GmFind *find,
+                                  size_t root,
+                                  size_t folder);
+
+// Frees a search handle and everything the accessors returned. Null is ignored.
+//
+// Safety: `find` came from [`gm_find_new`] and is not used again.
+void gm_find_free(GmFind *find);
 
 // Reads the ids of the `len` bytes at `data`, a file called `file_name` (its extension picks the readers: see the
 // `gamemeta_core::ids` table). `open` (may be null) opens files beside it: the track of a `.cue`, `../meta/meta.xml` of a
